@@ -40,7 +40,7 @@ export class Picker {
 
   pick(x: number, y: number, size: { width: number; height: number }, camera: THREE.Camera, snap = true): Pick | null {
     this.ray.setFromCamera(new THREE.Vector2((x / size.width) * 2 - 1, 1 - (y / size.height) * 2), camera);
-    const hits = this.ray.intersectObject(this.field, true).filter((h) => h.object instanceof THREE.Mesh);
+    const hits = this.ray.intersectObject(this.field, true).filter((h) => h.object instanceof THREE.Mesh && h.object.visible);
     // Clear panels do not block the pointer unless there is nothing behind them.
     const hit = hits.find((h) => !isClear(h.object as THREE.Mesh)) ?? hits[0];
 

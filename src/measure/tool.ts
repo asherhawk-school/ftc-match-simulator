@@ -20,6 +20,7 @@ export class MeasureTool {
   state: MeasureState = { start: null, end: null, open: false, result: null };
 
   private readonly line: THREE.Line;
+  private readonly guides: THREE.Points;
   private readonly startDot = dot(7, COLOR);
   private readonly endDot = dot(7, COLOR);
   private readonly hoverDot = dot(9, 0x111111);
@@ -30,14 +31,21 @@ export class MeasureTool {
     this.line = new THREE.Line(geometry, new THREE.LineBasicMaterial({ color: COLOR, depthTest: false, transparent: true }));
     this.line.frustumCulled = false;
     this.line.renderOrder = 10;
-    const guides = new THREE.Points(
-      new THREE.BufferGeometry().setFromPoints(landmarks.map((l) => l.point)),
+    this.guides = new THREE.Points(
+      new THREE.BufferGeometry(),
       new THREE.PointsMaterial({ size: 6, sizeAttenuation: false, color: 0xffffff, depthTest: true, transparent: true, opacity: 0.95 }),
     );
-    guides.renderOrder = 9;
-    this.overlay.add(guides, this.line, this.startDot, this.endDot, this.hoverDot);
+    this.guides.renderOrder = 9;
+    this.guides.frustumCulled = false;
+    this.moveGuides(landmarks);
+    this.overlay.add(this.guides, this.line, this.startDot, this.endDot, this.hoverDot);
     this.overlay.visible = false;
     this.redraw();
+  }
+
+  /** Call after landmarks move. */
+  moveGuides(landmarks: readonly { point: THREE.Vector3 }[]): void {
+    this.guides.geometry.setFromPoints(landmarks.map((l) => l.point));
   }
 
   get active(): boolean {

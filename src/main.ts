@@ -10,17 +10,21 @@ import { inches, tileAt } from './measure/distance';
 import { Picker, type Pick } from './measure/picker';
 import { MeasureTool } from './measure/tool';
 import { loadPhysics } from './physics/world';
+import { AimLine } from './robot/aimLine';
+import type { PlaceKind } from './robot/mechanisms';
 import { RobotMesh } from './robot/mesh';
 import { loadProfile, ruleWarnings, saveProfile, stillPlaceholders, withPlaceholder, withValue, type RobotProfile } from './robot/profile';
 import { currentSeason } from './season';
-import type { Alliance } from './season/types';
+import type { Alliance, RobotPose } from './season/types';
 import { Dashboard } from './ui/dashboard';
 import { RobotPanel } from './ui/robotPanel';
+import { Scoreboard } from './ui/scoreboard';
 import { Shell } from './ui/shell';
 
 const { season, checks } = currentSeason;
 const root = document.getElementById('app')!;
 const SAVED_ROBOT = 'ftc-simulator-robot';
+const BALL_NAMES = { pollen: 'Pollen', 'nectar-red': 'Red nectar', 'nectar-blue': 'Blue nectar' } as const;
 
 async function start(): Promise<void> {
   await loadPhysics();
@@ -48,22 +52,41 @@ async function start(): Promise<void> {
   const sim = new Simulation(season, field, profile);
   let robot = new RobotMesh(profile.values, sim.alliance);
   scene.add(robot.group);
-  const controls = new Controls({ reset: () => sim.reset(), switchMode: () => setFieldRelative(!sim.fieldRelative) });
+  const aimLine = new AimLine();
+  scene.add(aimLine.points);
+  const controls = new Controls({
+    reset: () => sim.reset(),
+    switchMode: () => setFieldRelative(!sim.fieldRelative),
+    place: (kind: PlaceKind) => dashboard.say(sim.place(kind)),
+    enterNectar: () => dashboard.say(sim.enterNectar()),
+  });
 
   const dashboard = new Dashboard({
     alliance: setAlliance,
     fieldRelative: setFieldRelative,
     reset: () => sim.reset(),
     openRobot: () => shell.toggleSide('robot', true),
+    toggleIntake: () => controls.toggleIntake(),
+    enterNectar: () => dashboard.say(sim.enterNectar()),
   });
+  const scoreboard = new Scoreboard();
   const robotPanel = new RobotPanel({
     enter: (key, value) => setProfile(withValue(profile, key, value)),
     clear: (key) => setProfile(withPlaceholder(profile, key)),
     close: () => shell.toggleSide('robot', false),
   });
-  const shell = new Shell(root, { view: showView, measure: setMeasuring, layout: resize }, robotPanel.node, dashboard.node);
+  const shell = new Shell(root, { view: showView, measure: setMeasuring, layout: resize }, robotPanel.node, dashboard.node, scoreboard.node);
   shell.stage.prepend(renderer.domElement);
   shell.showChecks(runChecks(checks, field), season.rulesVersion);
+
+  // From here on balls move by themselves, so they no longer belong to the hive or flower they started in.
+  const balls = sim.world.balls.all.map((ball) => {
+    const mesh = field.getObjectByName(ball.id)!;
+    field.attach(mesh);
+    mesh.userData.elementName = BALL_NAMES[ball.kind];
+    return { ball, mesh };
+  });
+  const hives = (['red', 'blue'] as const).map((alliance) => ({ alliance, group: field.getObjectByName(`hive-${alliance}`)! }));
 
   const rig = new CameraRig(season, renderer.domElement);
   const picker = new Picker(field, season);
@@ -100,7 +123,7 @@ async function start(): Promise<void> {
 
   function showProfile(): void {
     dashboard.setPlaceholders(stillPlaceholders(profile).length);
-    robotPanel.show(profile, sim.calibration, testDrive(sim.calibration.constants), ruleWarnings(profile.values, season));
+    robotPanel.show(profile, sim.calibration, testDrive(sim.calibration.constants), [...ruleWarnings(profile.values, season), ...sim.game.problems]);
   }
 
   function setProfile(next: RobotProfile): void {
@@ -169,7 +192,23 @@ async function start(): Promise<void> {
   dashboard.setAlliance(sim.alliance);
   dashboard.setMode(sim.fieldRelative);
   showProfile();
+
+  function moveField(pose: RobotPose): void {
+    for (const { ball, mesh } of balls) mesh.position.set(...sim.shownBall(ball, pose));
+    let turned = false;
+    for (const { alliance, group } of hives) {
+      const angle = THREE.MathUtils.degToRad(sim.game.hives[alliance].degrees);
+      if (group.rotation.x === angle) continue;
+      group.rotation.x = angle;
+      turned = true;
+    }
+    if (!turned) return;
+    picker.refreshLandmarks();
+    tool.moveGuides(picker.landmarkPoints);
+  }
+
   let last: number | null = null;
+  let scoreAge = Infinity;
   renderer.setAnimationLoop((now) => {
     const seconds = last === null ? 0 : (now - last) / 1000;
     last = now;
@@ -178,7 +217,22 @@ async function start(): Promise<void> {
     const pose = sim.shownPose;
     robot.setPose(pose);
     robot.spin(sim.world.last.wheelSpeeds, Math.min(seconds, 0.1));
-    dashboard.update({ pose, step: sim.world.last, powers: sim.world.powers, slow: input.slow, padName: controls.padName, padIsUnusual: controls.padIsUnusual });
+    robot.aim(sim.mechanisms.launchHeading(pose));
+    moveField(pose);
+    const shot = sim.mechanisms.preview(pose, sim.world.velocity);
+    aimLine.show(shot);
+    dashboard.update({
+      pose, step: sim.world.last, powers: sim.world.powers, slow: input.slow, intake: input.intake,
+      held: sim.mechanisms.held.map((b) => b.kind), capacity: profile.values.capacity,
+      shotLinedUp: shot && shot.onTarget, placerLinedUp: sim.mechanisms.placeTarget(pose) !== null,
+      nectarLeft: sim.game.waiting(sim.alliance).length,
+      padName: controls.padName, padIsUnusual: controls.padIsUnusual,
+    });
+    scoreAge += seconds;
+    if (scoreAge > 0.1) {
+      scoreboard.update(sim.game.score(sim.robots));
+      scoreAge = 0;
+    }
     rig.follow(pose, seconds);
     rig.update();
     tool.placeLabel(rig.camera, size);

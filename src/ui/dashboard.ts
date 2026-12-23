@@ -1,6 +1,6 @@
 import type { DriveStep } from '../drive/model';
 import { WHEEL_NAMES, type Wheels } from '../drive/mecanum';
-import type { Alliance, RobotPose } from '../season/types';
+import type { Alliance, BallKind, RobotPose } from '../season/types';
 import { button, choice, el, text } from './dom';
 
 export interface DashboardEvents {
@@ -8,6 +8,8 @@ export interface DashboardEvents {
   fieldRelative(on: boolean): void;
   reset(): void;
   openRobot(): void;
+  toggleIntake(): void;
+  enterNectar(): void;
 }
 
 export interface Readout {
@@ -15,6 +17,14 @@ export interface Readout {
   step: DriveStep;
   powers: Wheels;
   slow: boolean;
+  held: readonly BallKind[];
+  capacity: number;
+  intake: boolean;
+  /** Whether the next shot would go in, or null with nothing to launch. */
+  shotLinedUp: boolean | null;
+  placerLinedUp: boolean;
+  /** Nectar the drive team still has. */
+  nectarLeft: number;
   padName: string | null;
   padIsUnusual: boolean;
 }
@@ -26,6 +36,14 @@ export class Dashboard {
   private readonly heading = text('dd', '');
   private readonly position = text('dd', '');
   private readonly battery = text('dd', '');
+  private readonly shot = text('dd', '');
+  private readonly placer = text('dd', '');
+  private readonly held = el('div', 'held');
+  private readonly message = text('p', '', 'message');
+  private readonly intake: HTMLButtonElement;
+  private readonly nectar: HTMLButtonElement;
+  private shownHeld = '';
+  private clearMessage = 0;
   private readonly wheels: { row: HTMLElement; bar: HTMLElement; value: HTMLElement }[] = [];
   private readonly help = text('p', '', 'help');
   private readonly mode;
@@ -38,7 +56,13 @@ export class Dashboard {
     this.notice.className = 'notice';
 
     const list = el('dl');
-    list.append(text('dt', 'Heading'), this.heading, text('dt', 'Position'), this.position, text('dt', 'Battery'), this.battery);
+    list.append(text('dt', 'Heading'), this.heading, text('dt', 'Position'), this.position, text('dt', 'Battery'), this.battery, text('dt', 'Next shot'), this.shot, text('dt', 'Placer'), this.placer);
+    this.held.setAttribute('role', 'img');
+    this.message.setAttribute('role', 'status');
+    this.intake = button('Intake', () => events.toggleIntake());
+    this.nectar = button('', () => events.enterNectar());
+    const actions = el('div', 'row');
+    actions.append(this.intake, this.nectar);
     const wheels = el('div', 'wheels');
     // Laid out like the robot seen from above: left wheels on the left.
     for (const i of [0, 2, 1, 3]) {
@@ -55,7 +79,7 @@ export class Dashboard {
     this.alliance = choice('Alliance', [['red', 'Red'], ['blue', 'Blue']], (v) => events.alliance(v));
     const row = el('div', 'row');
     row.append(this.alliance.node, button('Reset', () => events.reset()));
-    this.node.append(this.notice, this.speed, list, wheels, this.mode.node, row, this.help);
+    this.node.append(this.notice, this.speed, this.held, list, wheels, actions, this.message, this.mode.node, row, this.help);
   }
 
   setMode(fieldRelative: boolean): void {
@@ -72,7 +96,33 @@ export class Dashboard {
     this.notice.textContent = `${count} placeholder ${count === 1 ? 'number' : 'numbers'}. Enter your robot's.`;
   }
 
-  update({ pose, step, powers, slow, padName, padIsUnusual }: Readout): void {
+  /** Shows a short message for a few seconds. */
+  say(message: string | null): void {
+    if (!message) return;
+    this.message.textContent = message;
+    window.clearTimeout(this.clearMessage);
+    this.clearMessage = window.setTimeout(() => { this.message.textContent = ''; }, 3000);
+  }
+
+  private showHeld(held: readonly BallKind[], capacity: number): void {
+    const key = `${held.join()}/${capacity}`;
+    if (key === this.shownHeld) return;
+    this.shownHeld = key;
+    this.held.replaceChildren(...Array.from({ length: Math.max(capacity, held.length) }, (_, i) => el('i', held[i] ?? 'empty')));
+    const nectar = held.filter((k) => k !== 'pollen').length;
+    this.held.ariaLabel = `Holding ${held.length - nectar} pollen and ${nectar} nectar. Room for ${capacity}.`;
+  }
+
+  update({ pose, step, powers, slow, held, capacity, intake, shotLinedUp, placerLinedUp, nectarLeft, padName, padIsUnusual }: Readout): void {
+    this.showHeld(held, capacity);
+    set(this.shot, shotLinedUp === null ? 'Nothing to launch' : shotLinedUp ? 'Lined up' : 'Would miss');
+    this.shot.classList.toggle('good', shotLinedUp === true);
+    set(this.placer, placerLinedUp ? 'Lined up' : 'No flower');
+    this.placer.classList.toggle('good', placerLinedUp);
+    set(this.intake, intake ? 'Intake on' : 'Intake off');
+    this.intake.ariaPressed = String(intake);
+    set(this.nectar, `Enter nectar (${nectarLeft})`);
+    this.nectar.disabled = nectarLeft === 0;
     const { forward, strafe } = step.motion;
     set(this.speed, `${Math.hypot(forward, strafe).toFixed(0)} in/s${slow ? ' slow' : ''}`);
     set(this.heading, `${(Math.round(pose.headingDegrees) % 360 + 360) % 360}°`);
@@ -88,8 +138,8 @@ export class Dashboard {
     set(this.help, padIsUnusual
       ? 'The browser does not know this controller\'s layout, so the sticks may be mixed up. If it has an X/D switch, try the other side.'
       : padName
-        ? 'Controller: left stick moves, right stick turns, bumpers slow. Back switches mode, Start resets.'
-        : 'Keys: W A S D move, Q E turn, Shift slows. F switches mode, R resets. Or press a button on a controller.');
+        ? 'Left stick moves, right stick turns, bumpers slow. Left trigger or X: intake. Right trigger: launch. A places pollen, B nectar. Y enters nectar. Back: mode. Start: reset.'
+        : 'W A S D move, Q E turn, Shift slows. I: intake. Space: launch. O places pollen, P nectar. N enters nectar. F: mode. R: reset. Or press a button on a controller.');
   }
 }
 

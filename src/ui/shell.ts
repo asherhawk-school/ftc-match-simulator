@@ -33,7 +33,7 @@ export class Shell {
   private readonly measureButton = button('Measure');
   private readonly sides: Record<SidePanel, { panel: HTMLElement; button: HTMLButtonElement }>;
 
-  constructor(private readonly root: HTMLElement, private readonly events: ShellEvents, robotPanel: HTMLElement, private readonly dashboard: HTMLElement) {
+  constructor(private readonly root: HTMLElement, private readonly events: ShellEvents, robotPanel: HTMLElement, private readonly dashboard: HTMLElement, scoreboard: HTMLElement) {
     this.distance.hidden = true;
     this.measurePanel.hidden = true;
     this.measurePanel.setAttribute('aria-live', 'polite');
@@ -51,8 +51,10 @@ export class Shell {
     const bar = el('nav', 'bar');
     bar.append(this.views.node, tools);
 
-    root.append(this.stage, bar, this.measurePanel, this.status, dashboard, robotPanel, this.checksPanel);
+    root.append(this.stage, bar, this.measurePanel, this.status, dashboard, robotPanel, this.checksPanel, scoreboard);
     this.showMeasurement({ start: null, end: null, open: false, result: null });
+    // A button clicked with the mouse keeps the keyboard, and then Space would press it again instead of launching.
+    root.addEventListener('click', (e) => { if (e.detail > 0) (e.target as Element).closest<HTMLElement>('button')?.blur(); });
   }
 
   setView(name: ViewName): void {

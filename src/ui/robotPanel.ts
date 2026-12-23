@@ -13,6 +13,10 @@ const GROUPS: readonly [FieldInfo['kind'], string, string][] = [
   ['size', 'Size', ''],
   ['guess', 'Guesses', 'Fine to leave alone until something feels wrong.'],
   ['setting', 'Settings', ''],
+  ['intake', 'Intake', ''],
+  ['launcher', 'Launcher', 'The arc on the field shows where the next ball would go.'],
+  ['placer', 'Flower placer', 'Drops balls into a flower in front of the robot.'],
+  ['balls', 'Balls and hives', 'Nobody publishes these. Measure real ones when you can.'],
 ];
 
 /** The calibration screen: numbers from the real robot next to what the simulator does with them. */
@@ -20,7 +24,7 @@ export class RobotPanel {
   readonly node = el('section', 'panel side robot');
   private readonly summary = text('p', '');
   private readonly notes = el('ul', 'notes');
-  private readonly rows = new Map<RobotKey, { input: HTMLInputElement; tag: HTMLElement; undo: HTMLButtonElement; problem: HTMLElement; result: HTMLElement | null }>();
+  private readonly rows = new Map<RobotKey, { input: HTMLInputElement | HTMLSelectElement; tag: HTMLElement; undo: HTMLButtonElement; problem: HTMLElement; result: HTMLElement | null }>();
   private profile: RobotProfile | null = null;
 
   constructor(private readonly events: RobotPanelEvents) {
@@ -58,8 +62,8 @@ export class RobotPanel {
       input.value = String(profile.values[key]);
       input.ariaInvalid = 'false';
       problem.textContent = '';
-      tag.textContent = entered ? { measure: 'Measured', size: 'Entered', guess: 'Entered', setting: '' }[kind]
-        : { measure: 'Placeholder', size: 'Placeholder', guess: 'Guess', setting: '' }[kind];
+      tag.textContent = kind === 'setting' ? '' : entered ? (kind === 'measure' ? 'Measured' : 'Entered')
+        : kind === 'guess' || kind === 'balls' ? 'Guess' : 'Placeholder';
       tag.classList.toggle('entered', entered);
       undo.hidden = !entered;
       if (result) {
@@ -76,14 +80,17 @@ export class RobotPanel {
     const row = el('tr');
     const name = el('td');
     const label = text('label', info.label);
-    const input = el('input');
+    const input = info.options ? el('select') : el('input');
     input.id = `robot-${info.key}`;
     label.htmlFor = input.id;
-    input.type = 'number';
-    input.step = 'any';
-    input.min = String(info.min);
-    input.max = String(info.max);
-    input.inputMode = 'decimal';
+    if (input instanceof HTMLSelectElement) input.append(...info.options!.map((name, i) => new Option(name, String(i))));
+    else {
+      input.type = 'number';
+      input.step = info.whole ? '1' : 'any';
+      input.min = String(info.min);
+      input.max = String(info.max);
+      input.inputMode = info.whole ? 'numeric' : 'decimal';
+    }
     const tag = text('span', '', 'tag');
     const undo = button('Undo', () => this.events.clear(info.key));
     undo.className = 'link';
@@ -114,10 +121,11 @@ export class RobotPanel {
     input.addEventListener('input', () => { typed = true; });
     input.addEventListener('change', commit);
     input.addEventListener('blur', commit);
-    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') input.blur(); });
+    input.addEventListener('keydown', (e) => { if ((e as KeyboardEvent).key === 'Enter' && !info.options) input.blur(); });
 
     const entry = el('td', 'n');
-    entry.append(input, text('span', info.unit, 'unit'));
+    entry.append(input);
+    if (!info.options) entry.append(text('span', info.unit, 'unit'));
     const tested = info.kind === 'measure' && info.key !== 'weight';
     const result = info.kind === 'measure' ? el('td', 'n') : null;
     row.append(name, entry);
