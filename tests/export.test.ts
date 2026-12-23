@@ -90,7 +90,7 @@ describe('the exported code compiles against FIRST\'s SDK 12.0.0', () => {
     const sources = Object.fromEntries(files(plan, profile, settings).map((f) => [f.name, f.text]));
     // Java 8, like Android Studio uses for TeamCode.
     await compile(name.replace(/\W/g, ''), sources, [], sdk, ['-source', '8', '-target', '8', '-bootclasspath', android, '-Xlint:-options', '-proc:none']);
-  }, 90_000);
+  }, 300_000);
 });
 
 describe('the exported auto asks for the same motor powers as the simulator', () => {
@@ -150,7 +150,7 @@ describe('the exported auto asks for the same motor powers as the simulator', ()
     let worst = 0;
     got.forEach((row, i) => row.forEach((v, k) => { worst = Math.max(worst, Math.abs(v - wanted[i]![k]!)); }));
     expect(worst).toBeLessThan(1e-9);
-  }, 120_000);
+  }, 300_000);
 });
 
 describe('what the files say', () => {

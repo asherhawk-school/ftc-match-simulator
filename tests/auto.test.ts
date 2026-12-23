@@ -10,7 +10,7 @@ import { startMatch } from '../src/match/lineup';
 import { loadPhysics } from '../src/physics/world';
 import { placeholderProfile, profileFrom } from '../src/robot/profile';
 import { seededRandom } from '../src/robot/mechanisms';
-import { emptyAuto, exampleAuto, planWarnings } from '../src/season/biobuzz.autos';
+import { emptyAuto, exampleAuto, intakeAndShootAuto, planWarnings } from '../src/season/biobuzz.autos';
 import { biobuzz, FIELD } from '../src/season/biobuzz';
 import { newSimulation } from './support/world';
 
@@ -116,6 +116,14 @@ describe('the example auto', () => {
 
   test('has no warnings', () => {
     for (const plan of [example(), mirrored(example())]) expect(planWarnings(plan, timelineOf(plan), sim.you.values)).toEqual([]);
+  });
+
+  test('"Intake and shoot" picks up from two flowers, tips the hive twice and parks', () => {
+    const plan: AutoPlan = { id: 'shoot', alliance: 'red', ...intakeAndShootAuto('red') };
+    expect(planWarnings(plan, timelineOf(plan), sim.you.values)).toEqual([]);
+    for (const each of [plan, mirrored(plan)]) {
+      expect(runTrial(sim, biobuzz, each, 1, null)).toMatchObject({ leave: true, tips: 2, parked: true, fouls: 0, finished: true, points: 48 });
+    }
   });
 
   test('the same seed gives the same run, and another seed a different one', () => {

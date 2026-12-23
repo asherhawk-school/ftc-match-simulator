@@ -72,7 +72,7 @@ export class ComputerDriver implements Driver {
   private readonly avoid = new Map<Ball | string, number>();
   private readonly spots = new Map<string, RobotPose[]>();
 
-  constructor(skill: Skill, seed: number, private readonly focus: Focus = 'both') {
+  constructor(skill: Skill, seed: number, public focus: Focus = 'both') {
     this.ability = ABILITY[skill];
     this.random = seededRandom(seed);
   }

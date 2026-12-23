@@ -28,8 +28,8 @@ export function exampleAuto(alliance: Alliance, length: number = ROBOT.startSize
   };
 }
 
-/** Inches to aim past the front of a flower. */
-const PRESS = 0.7;
+/** Inches to aim past the front of a flower. With less, a robot that was set down slightly wrong stops short of the pollen. */
+const PRESS = 2.2;
 
 /**
  * Launches the pollen it starts with, picks up four from each flower on its own
@@ -82,8 +82,8 @@ export function planWarnings({ alliance, points, test }: AutoPlan, timeline: Tim
   if (gap(shape, boxCorners(loadingZone(alliance))) < 0) list.push('The robot may not start in the loading zone (G304).');
   if (FLOWERS.some(({ turns }) => { const [x, y] = flowerCenter(turns); const r = FLOWER.halfWidth; return gap(shape, boxCorners({ x0: x - r, x1: x + r, y0: y - r, y1: y + r })) < -0.2; })) list.push('The robot may not start in a flower (G304).');
 
-  // Pressing against a flower is fine, and the only way to get pollen out of one.
-  const blocks = obstacles(values.height).map((box, i) => ({ box: boxCorners(box), allowed: i < 2 ? 0.3 : 1.5 }));
+  // Pressing against a flower is fine, and the only way to get pollen out of one. Turning away from it adds a little.
+  const blocks = obstacles(values.height).map((box, i) => ({ box: boxCorners(box), allowed: i < 2 ? 0.3 : PRESS + 1.3 }));
   let outside = -1;
   let hit = -1;
   let across = -1;
