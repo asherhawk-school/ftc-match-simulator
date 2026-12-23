@@ -49,6 +49,7 @@ export class Dashboard {
   private readonly mode;
   private readonly alliance;
   private readonly notice: HTMLButtonElement;
+  private readonly setupRow: HTMLElement;
 
   constructor(events: DashboardEvents) {
     this.node.setAttribute('aria-label', 'Driving');
@@ -78,12 +79,18 @@ export class Dashboard {
     this.mode = choice('Driving mode', [['robot', 'Robot-relative'], ['field', 'Field-relative']], (v) => events.fieldRelative(v === 'field'));
     this.alliance = choice('Alliance', [['red', 'Red'], ['blue', 'Blue']], (v) => events.alliance(v));
     const row = el('div', 'row');
+    this.setupRow = row;
     row.append(this.alliance.node, button('Reset', () => events.reset()));
     this.node.append(this.notice, this.speed, this.held, list, wheels, actions, this.message, this.mode.node, row, this.help);
   }
 
   setMode(fieldRelative: boolean): void {
     this.mode.set(fieldRelative ? 'field' : 'robot');
+  }
+
+  /** Choosing an alliance and starting over only make sense while driving alone. */
+  setAlone(alone: boolean): void {
+    this.setupRow.hidden = !alone;
   }
 
   setAlliance(alliance: Alliance): void {

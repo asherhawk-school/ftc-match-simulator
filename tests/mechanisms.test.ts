@@ -105,7 +105,7 @@ describe('launcher', () => {
     expect(sim.mechanisms.held).toHaveLength(1);
     run(sim, 3);
     expect(sim.game.hives.red.tips).toBe(1);
-    expect(sim.game.score(sim.robots).red.lines.find((l) => l.id === 'tips')!.points).toBe(20);
+    expect(sim.game.score(sim.onField).red.lines.find((l) => l.id === 'tips')!.points).toBe(20);
     // The other cell is up now, so the same spot no longer lines up.
     expect(sim.mechanisms.preview(inFront, [0, 0])!.onTarget).toBe(false);
   });
@@ -167,7 +167,7 @@ describe('flower placer', () => {
     expect(sim.place('nectar')).toBeNull();
     run(sim, 1.5);
     expect(sim.place('nectar')).toBe('No nectar on board.');
-    const lines = sim.game.score(sim.robots).red.lines;
+    const lines = sim.game.score(sim.onField).red.lines;
     expect(lines.find((l) => l.id === 'flowers')!.points).toBe(8);
     expect(lines.find((l) => l.id === 'bottomNectar')!.points).toBe(5);
   });

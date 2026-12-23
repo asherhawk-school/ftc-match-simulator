@@ -98,7 +98,7 @@ describe('controls', () => {
     pads[0] = pad([0, 0, 0, 0], [0, 1, 2, 3]);
     controls.read();
     controls.read();
-    expect(actions.place.mock.calls).toEqual([['pollen'], ['nectar'], ['pollen'], ['nectar']]);
+    expect(actions.place.mock.calls).toEqual([['pollen', 0], ['nectar', 0], ['pollen', 0], ['nectar', 0]]);
     expect(actions.enterNectar).toHaveBeenCalledTimes(2);
     expect(controls.intakeOn).toBe(true);
   });

@@ -2,6 +2,7 @@ import type { ViewName } from '../camera/views';
 import type { CheckResult } from '../field/check';
 import { centimeters, inches } from '../measure/distance';
 import type { MeasureState } from '../measure/tool';
+import type { ModeName } from '../modes/mode';
 import { button, choice, el, text } from './dom';
 
 const VIEWS: readonly [ViewName, string][] = [
@@ -12,7 +13,13 @@ const VIEWS: readonly [ViewName, string][] = [
   ['free', 'Free'],
 ];
 
+const MODES: readonly [ModeName, string][] = [
+  ['drive', 'Drive'],
+  ['match', 'Match'],
+];
+
 export interface ShellEvents {
+  mode(name: ModeName): void;
   view(name: ViewName): void;
   measure(on: boolean): void;
   /** Panels opened or closed, so `covered` changed. */
@@ -30,6 +37,10 @@ export class Shell {
   private readonly measurePanel = el('section', 'panel measure');
   private readonly checksPanel = el('section', 'panel side');
   private readonly views = choice('Camera', VIEWS, (name) => this.events.view(name));
+  private readonly modes = choice('What to do', MODES, (name) => this.events.mode(name));
+  /** The current mode's panel. */
+  private left: HTMLElement | null = null;
+  private readonly leftColumn = el('div', 'left-column');
   private readonly measureButton = button('Measure');
   private readonly sides: Record<SidePanel, { panel: HTMLElement; button: HTMLButtonElement }>;
 
@@ -49,14 +60,25 @@ export class Shell {
     for (const b of tools.children) b.ariaPressed = 'false';
     this.measureButton.addEventListener('click', () => this.events.measure(this.measureButton.ariaPressed !== 'true'));
     const bar = el('nav', 'bar');
-    bar.append(this.views.node, tools);
+    bar.append(this.modes.node, this.views.node, tools);
 
     const column = el('div', 'column');
     column.append(scoreboard, dashboard);
-    root.append(this.stage, bar, this.measurePanel, this.status, column, robotPanel, this.checksPanel);
+    this.leftColumn.append(bar);
+    root.append(this.stage, this.leftColumn, this.measurePanel, this.status, column, robotPanel, this.checksPanel);
     this.showMeasurement({ start: null, end: null, open: false, result: null });
     // A button clicked with the mouse keeps the keyboard, and then Space would press it again instead of launching.
     root.addEventListener('click', (e) => { if (e.detail > 0) (e.target as Element).closest<HTMLElement>('button')?.blur(); });
+  }
+
+  /** Shows this mode's panel on the left. */
+  setMode(name: ModeName, panel: HTMLElement | null): void {
+    this.modes.set(name);
+    this.left?.remove();
+    this.left = panel;
+    if (panel) this.leftColumn.append(panel);
+    this.root.classList.toggle('left-open', panel !== null);
+    this.events.layout();
   }
 
   setView(name: ViewName): void {
@@ -142,6 +164,12 @@ export class Shell {
     }
     this.root.classList.toggle('side-open', on);
     this.events.layout();
+  }
+
+  /** How much of the left side the mode's panel hides, in pixels. */
+  get coveredLeft(): number {
+    if (!this.left || this.root.clientWidth <= 720) return 0;
+    return this.left.getBoundingClientRect().right - this.root.getBoundingClientRect().left;
   }
 
   /** How much of the right side panels hide, in pixels. On a narrow window they sit over the bottom instead. */

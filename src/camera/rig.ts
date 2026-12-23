@@ -21,7 +21,7 @@ export class CameraRig {
 
   private readonly free: OrbitControls;
   private readonly pan: OrbitControls;
-  private size = { width: 1, height: 1, covered: 0 };
+  private size = { width: 1, height: 1, covered: 0, left: 0 };
 
   constructor(private readonly season: Season, canvas: HTMLElement) {
     this.robot = season.robot.exampleStart.red;
@@ -78,22 +78,22 @@ export class CameraRig {
     this.robot = { ...robot, headingDegrees: this.robot.headingDegrees + turnBetween(this.robot.headingDegrees, robot.headingDegrees) * share };
   }
 
-  /** `covered` is how many pixels on the right are behind panels. The view centers in what is left. */
-  resize({ width, height, covered } = this.size): void {
-    this.size = { width, height, covered };
-    const open = Math.max(width / 3, width - covered);
+  /** `covered` and `left` are how many pixels on each side are behind panels. The view centers in what is left. */
+  resize({ width, height, covered, left } = this.size): void {
+    this.size = { width, height, covered, left };
+    const open = Math.max(width / 3, width - covered - left);
     this.perspective.aspect = width / height;
     // Hold the width of the view on narrow windows.
     const wide = THREE.MathUtils.degToRad(this.view.startsWith('driver') ? 88 : 72);
     const needed = 2 * Math.atan((Math.tan(wide / 2) * height) / open);
     this.perspective.fov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(needed), 42, 82);
-    this.perspective.setViewOffset(width, height, (width - open) / 2, 0, width, height);
+    this.perspective.setViewOffset(width, height, (Math.min(covered, width - open) - left) / 2, 0, width, height);
 
     const least = covered > 0 ? TOP_HALF_WIDTH + TOP_RIGHT_EDGE : 2 * TOP_HALF_WIDTH;
     const inchesPerPixel = Math.max(least / open, (2 * TOP_HALF_HEIGHT) / height);
     const shown = Math.min(2 * TOP_HALF_WIDTH, open * inchesPerPixel);
     const middle = shown / 2 - TOP_HALF_WIDTH;
-    this.flat.left = middle - (open * inchesPerPixel) / 2;
+    this.flat.left = middle - (open / 2 + left) * inchesPerPixel;
     this.flat.right = this.flat.left + width * inchesPerPixel;
     this.flat.top = (height * inchesPerPixel) / 2;
     this.flat.bottom = -this.flat.top;

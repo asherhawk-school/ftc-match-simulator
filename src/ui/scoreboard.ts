@@ -1,15 +1,19 @@
-import { LINES, type AllianceScore, type LineId } from '../season/biobuzz.scoring';
+import type { Status } from '../modes/mode';
+import { LINES, type LineId } from '../season';
 import type { Alliance } from '../season/types';
 import { button, el, text } from './dom';
 
-/** Lines that can change before there is a match clock. The rest come with stage 4. */
-const LIVE: readonly LineId[] = ['tips', 'cell', 'flowers', 'bottomNectar', 'garden', 'parkEnd'];
+/** Lines that only change in a match, because they need the clock. */
+const NEEDS_CLOCK: readonly LineId[] = ['leave', 'parkAuto', 'fouls'];
 
 /** The score if the match ended now, in the middle at the top. */
 export class Scoreboard {
   readonly node = el('section', 'panel scoreboard');
   private readonly totals = { red: text('b', '0'), blue: text('b', '0') };
-  private readonly cells = new Map<LineId, Record<Alliance, HTMLElement>>();
+  private readonly cells = new Map<LineId, Record<Alliance, HTMLElement> & { row: HTMLElement }>();
+  private readonly time = text('b', '', 'time');
+  private readonly phase = text('small', '');
+  private readonly clock = el('div', 'clock');
   private readonly details = el('table');
 
   constructor() {
@@ -25,25 +29,39 @@ export class Scoreboard {
     });
     more.ariaExpanded = 'false';
     this.details.hidden = true;
+    this.clock.append(this.time, this.phase);
+    this.clock.hidden = true;
     const top = el('div', 'totals');
     top.append(total('red', 'Red'), more, total('blue', 'Blue'));
     this.details.append(text('caption', 'Points if the match ended now'));
-    for (const id of LIVE) {
-      const cells = { red: text('td', '0'), blue: text('td', '0') };
+    for (const id of Object.keys(LINES) as LineId[]) {
       const row = el('tr');
+      const cells = { red: text('td', '0'), blue: text('td', '0'), row };
+      row.hidden = NEEDS_CLOCK.includes(id);
       const name = text('th', LINES[id]);
       name.scope = 'row';
       row.append(cells.red, name, cells.blue);
       this.details.append(row);
       this.cells.set(id, cells);
     }
-    this.node.append(top, this.details);
+    this.node.append(this.clock, top, this.details);
   }
 
-  update(score: Record<Alliance, AllianceScore>): void {
+  update({ score, clock }: Status): void {
+    this.clock.hidden = !clock;
+    for (const id of NEEDS_CLOCK) this.cells.get(id)!.row.hidden = !clock;
+    if (clock) {
+      set(this.time, clock.time);
+      set(this.phase, clock.phase);
+    }
     for (const a of ['red', 'blue'] as const) {
-      set(this.totals[a], String(score[a].total));
-      for (const { id, count, points } of score[a].lines) {
+      const side = score[a];
+      if (typeof side === 'number') {
+        set(this.totals[a], String(side));
+        continue;
+      }
+      set(this.totals[a], String(side.total));
+      for (const { id, count, points } of side.lines) {
         const cell = this.cells.get(id)?.[a];
         if (cell) set(cell, count ? `${points}` : '0');
       }
