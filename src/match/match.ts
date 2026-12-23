@@ -147,17 +147,26 @@ export class Match {
 
   private endAuto(): void {
     if (this.afterAuto) return;
-    const robots = this.sim.onField;
-    const count = (a: Alliance) => {
-      const mine = robots.filter((r) => r.alliance === a);
-      // M 10.5 F: both are assessed at the end of auto.
-      const began = this.options.from !== undefined && this.options.from > AUTO_END;
-      return {
-        leftWall: began ? 0 : mine.filter((r) => !touchesWall(r.pose, r.size)).length,
-        parkedAfterAuto: began ? 0 : mine.filter((r) => isParked(r.pose, r.size, a)).length,
-      };
-    };
+    const began = this.options.from !== undefined && this.options.from > AUTO_END;
+    const count = (a: Alliance) => (began ? { leftWall: 0, parkedAfterAuto: 0 } : this.endOfAuto(a));
     this.afterAuto = { red: count('red'), blue: count('blue') };
+  }
+
+  /** M 10.5 F: leaving and parking are assessed at the end of auto. This is what they would be right now. */
+  private endOfAuto(a: Alliance): Pick<AllianceRecord, 'leftWall' | 'parkedAfterAuto'> {
+    const mine = this.sim.onField.filter((r) => r.alliance === a);
+    return {
+      leftWall: mine.filter((r) => !touchesWall(r.pose, r.size)).length,
+      parkedAfterAuto: mine.filter((r) => isParked(r.pose, r.size, a)).length,
+    };
+  }
+
+  /** What an alliance's auto is worth, whether or not the 30 seconds are over. */
+  autoScore(a: Alliance): { leave: boolean; parked: boolean; points: number } {
+    const { leftWall, parkedAfterAuto } = this.afterAuto?.[a] ?? this.endOfAuto(a);
+    const record: MatchRecord = { red: { ...NOTHING }, blue: { ...NOTHING }, flowers: [] };
+    record[a] = { ...NOTHING, leftWall, parkedAfterAuto, tips: this.sim.game.hives[a].tips };
+    return { leave: leftWall > 0, parked: parkedAfterAuto > 0, points: scoreMatch(record)[a].total };
   }
 
   private noticeTips(): void {

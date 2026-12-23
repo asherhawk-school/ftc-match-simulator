@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import { AutoDriver, startOf } from './auto/driver';
+import { mirrored } from './auto/editor';
+import { Library } from './auto/library';
 import { CameraRig } from './camera/rig';
 import type { ViewName } from './camera/views';
 import { testDrive } from './drive/calibrate';
@@ -9,6 +12,8 @@ import { runChecks } from './field/check';
 import { inches, tileAt } from './measure/distance';
 import { Picker, type Pick } from './measure/picker';
 import { MeasureTool } from './measure/tool';
+import type { Driver } from './match/match';
+import { AutoMode } from './modes/auto';
 import { DriveMode } from './modes/drive';
 import { MatchMode } from './modes/match';
 import type { Mode, ModeName } from './modes/mode';
@@ -16,16 +21,19 @@ import { loadPhysics } from './physics/world';
 import { AimLine } from './robot/aimLine';
 import { loadProfile, ruleWarnings, saveProfile, stillPlaceholders, withPlaceholder, withValue, type RobotProfile } from './robot/profile';
 import { currentSeason } from './season';
-import type { Alliance } from './season/types';
+import type { Alliance, RobotPose } from './season/types';
 import { Dashboard } from './ui/dashboard';
+import type { AutoChoice } from './ui/matchPanel';
 import { RobotPanel } from './ui/robotPanel';
 import { Scoreboard } from './ui/scoreboard';
 import { Shell } from './ui/shell';
 import { FieldView } from './view/fieldView';
+import { PathLine } from './view/pathLine';
 
 const { season, checks } = currentSeason;
 const root = document.getElementById('app')!;
 const SAVED_ROBOT = 'ftc-simulator-robot';
+const SAVED_AUTOS = 'ftc-simulator-autos';
 
 async function start(): Promise<void> {
   await loadPhysics();
@@ -82,10 +90,25 @@ async function start(): Promise<void> {
     twoPeople: (on) => { controls.twoPeople = on; },
     controllers: () => controls.connected,
     values: () => profile.values,
-    auto: () => null,
+    auto: (choice) => autoFor(choice),
     finished: () => {},
   });
-  const modes = { drive, match };
+  const library = new Library(SAVED_AUTOS, storage());
+  const pathLine = new PathLine();
+  scene.add(pathLine.line);
+  const auto = new AutoMode(sim, season, library, {
+    showRobots,
+    allianceChosen: (alliance) => {
+      sim.setAlliance(alliance);
+      showAlliance(alliance);
+    },
+    showPlan: (timeline) => {
+      pathLine.show(timeline);
+      view.setGhost(timeline && { values: profile.values, alliance: sim.alliance });
+    },
+    ghost: (pose) => view.moveGhost(pose),
+  });
+  const modes = { drive, match, auto };
   let modeName: ModeName = 'drive';
   let mode: Mode = drive;
 
@@ -121,9 +144,19 @@ async function start(): Promise<void> {
     mode.leave();
     modeName = name;
     mode = modes[name];
+    match.view.setAutos(library.plans);
     mode.enter();
     dashboard.setAlone(name === 'drive');
     shell.setMode(name, mode.panel);
+  }
+
+  /** A saved auto for the match, turned around when it was made for the other alliance. */
+  function autoFor(choice: AutoChoice): { driver: Driver; start: RobotPose } | null {
+    const saved = library.plans.find((p) => choice === `path:${p.id}`);
+    if (!saved) return null;
+    const plan = saved.alliance === match.view.setup.alliance ? saved : mirrored(saved);
+    let driver: AutoDriver | null = null;
+    return { start: startOf(plan), driver: { orders: (robot, m) => (driver ??= new AutoDriver(plan, robot)).orders(robot, m) } };
   }
 
   /** The alliance changed, so show it everywhere. */
@@ -250,6 +283,15 @@ async function start(): Promise<void> {
   });
 
   if (import.meta.env.DEV) Object.assign(window, { sim: { scene, field, rig, picker, tool, renderer, size, drive: sim, modes } });
+}
+
+/** Null when the browser blocks storage. */
+function storage(): Storage | null {
+  try {
+    return localStorage;
+  } catch {
+    return null;
+  }
 }
 
 /** Some browsers block storage, for example in private windows. The simulator still works without it. */

@@ -16,6 +16,7 @@ const VIEWS: readonly [ViewName, string][] = [
 const MODES: readonly [ModeName, string][] = [
   ['drive', 'Drive'],
   ['match', 'Match'],
+  ['auto', 'Auto'],
 ];
 
 export interface ShellEvents {
@@ -78,6 +79,7 @@ export class Shell {
     this.left = panel;
     if (panel) this.leftColumn.append(panel);
     this.root.classList.toggle('left-open', panel !== null);
+    this.root.dataset.mode = name;
     this.events.layout();
   }
 
