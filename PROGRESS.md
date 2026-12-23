@@ -36,10 +36,11 @@ Rules checked against: section 9 at Team Update 06, section 10 at Team Update 14
 - The pipes are 1.72 inches from the flower's center line, not 2.34
 - The middle ring opening is 3.5 inches, not 3.73
 
-### Stage 4: Full matches (built, 100-match check not finished)
+### Stage 4: Full matches
 - Match clock, autonomous, transition and driver control, with nectar entry on tips and in the last 60 seconds.
 - Computer partner and opponents on easy, medium or hard. Two people can drive on one computer.
 - Fouls (G402, G407, G410, G417, G421, G426), ranking points, results and replay.
+- 100 automatic matches finished with no errors on commit `23fe3bd`. The match code changed a little after that, and the 2-match test passes on the new version. Average alliance score: easy 107, medium 161, hard 187.
 - Not yet looked at in the browser: the results screen, replay, foul list and two-person driving.
 
 ### Stage 5: Path editor
@@ -48,7 +49,7 @@ Rules checked against: section 9 at Team Update 06, section 10 at Team Update 14
 - Not yet tried in the browser: opening and saving files, and running a saved auto in a match.
 
 ## Next
-1. Stage 4: run `npm run matches` to the end, and check that all 100 matches finish without errors.
+1. Stage 4: look at the results screen, replay, foul list and two-person driving in the browser.
 2. **Stage 6: Java export.** Only `scripts/get-ftc-sdk.mjs` exists. It puts the RobotCore and Hardware parts of SDK 12.0.0 in `.cache/`, to compile exported code against. No Java has been written yet. `PathFollower.java` must be the same math as `src/auto/follower.ts`, and a test must compare their motor powers.
 3. Stage 7: test paths, a checklist and a compare screen for the real robot.
 4. Stage 8: drills, graphs and strategy testing.
