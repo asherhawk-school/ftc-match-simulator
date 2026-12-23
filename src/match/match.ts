@@ -25,6 +25,14 @@ export interface Driver {
   orders(robot: SimRobot, match: Match): Orders;
 }
 
+/** What a computer driver looks at. A match is one, and so is driving alone. */
+export interface Situation {
+  readonly clock: Clock;
+  readonly sim: Simulation;
+  readonly drivers: readonly Driver[];
+  readonly fouls: Pick<Fouls, 'pinning'>;
+}
+
 export interface MatchOptions {
   /** Drive teams that put their nectar on the field by themselves. */
   automaticNectar: readonly Alliance[];

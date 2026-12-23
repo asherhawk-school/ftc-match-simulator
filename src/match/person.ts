@@ -7,10 +7,12 @@ export class PersonDriver implements Driver {
   input: DriverInput = NO_INPUT;
   fieldRelative = false;
 
-  constructor(readonly auto: Driver) {}
+  /** `itself` drives in driver control too, for watching your own robot play. */
+  constructor(readonly auto: Driver, private readonly itself: Driver | null = null) {}
 
   orders(robot: SimRobot, match: Match): Orders {
     if (match.clock.phase === 'auto') return this.auto.orders(robot, match);
+    if (this.itself) return this.itself.orders(robot, match);
     return match.sim.ordersFrom(this.input, robot, this.fieldRelative);
   }
 }

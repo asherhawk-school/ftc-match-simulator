@@ -84,11 +84,12 @@ export class MatchMode implements Mode {
   }
 
   private start(): void {
-    const { alliance, station, auto, partner, opponents, second, nectar } = this.view.setup;
+    const { alliance, station, auto, teleop, partner, opponents, second, nectar } = this.view.setup;
     if (alliance !== this.sim.alliance) this.events.allianceChosen(alliance);
     this.seed = (this.seed * 7919 + Math.floor(performance.now())) % 1_000_000;
     const program = this.events.auto(auto);
-    const you = new PersonDriver(auto === 'still' ? PARKED : program?.driver ?? new ComputerDriver('medium', this.seed));
+    const itself = new ComputerDriver(teleop === 'itself' ? 'hard' : 'medium', this.seed);
+    const you = new PersonDriver(auto === 'still' ? PARKED : program?.driver ?? itself, teleop === 'itself' ? itself : null);
     you.fieldRelative = this.sim.fieldRelative;
     this.people = [you];
     if (second !== 'nobody') this.people.push(new PersonDriver(new ComputerDriver('medium', this.seed + 5)));
@@ -97,10 +98,10 @@ export class MatchMode implements Mode {
       you: { alliance, station: number, driver: you, ...(program?.start && { start: program.start }) },
       ...(second !== 'nobody' && { second: { with: second, driver: this.people[1]!, values: this.events.values() } }),
       partner, opponents, seed: this.seed,
-    }, { automaticNectar: nectar === 'automatic' ? ['red', 'blue'] : [alliance === 'red' ? 'blue' : 'red'] });
+    }, { automaticNectar: nectar === 'automatic' || teleop === 'itself' ? ['red', 'blue'] : [alliance === 'red' ? 'blue' : 'red'] });
     this.events.twoPeople(second !== 'nobody');
     const drivers = this.match.drivers;
-    this.events.showRobots(this.sim.robots.map((r, i) => (i === 0 ? 'You' : drivers[i] === this.people[1] ? 'Driver 2' : r.alliance === alliance ? 'Partner' : '')));
+    this.events.showRobots(this.sim.robots.map((r, i) => (i === 0 ? (teleop === 'itself' ? 'Your robot' : 'You') : drivers[i] === this.people[1] ? 'Driver 2' : r.alliance === alliance ? 'Partner' : '')));
     this.paused = false;
     this.replaying = false;
     this.countdown = COUNTDOWN;

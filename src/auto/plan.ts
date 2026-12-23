@@ -30,18 +30,27 @@ export interface AutoPlan {
   name: string;
   alliance: Alliance;
   points: PathPoint[];
+  /** A short path for checking a real robot, which does not have to follow the rules for starting a match. */
+  test?: true;
 }
 
 export const stops = (action: Action): boolean => action.kind !== 'intake';
 
-/** The control points between two points. Without handles they lie a third of the way along, which makes a straight line. */
-export function handles(from: PathPoint, to: PathPoint): [Vec2, Vec2] {
-  const third = (a: number, b: number) => a + (b - a) / 3;
+/** Ten-thousandths of an inch are plenty, and they keep the exported Java easy to read. */
+const tidy = (v: number) => Math.round(v * 1e4) / 1e4;
+
+/** The control points between two points, or null for a straight line. A missing handle lies a third of the way along. */
+export function handles(from: PathPoint, to: PathPoint): [Vec2, Vec2] | null {
+  if (!from.after && !to.before) return null;
+  const third = (a: number, b: number) => tidy(a + (b - a) / 3);
   return [
-    from.after ? [from.x + from.after[0], from.y + from.after[1]] : [third(from.x, to.x), third(from.y, to.y)],
-    to.before ? [to.x + to.before[0], to.y + to.before[1]] : [third(to.x, from.x), third(to.y, from.y)],
+    from.after ? [tidy(from.x + from.after[0]), tidy(from.y + from.after[1])] : [third(from.x, to.x), third(from.y, to.y)],
+    to.before ? [tidy(to.x + to.before[0]), tidy(to.y + to.before[1])] : [third(to.x, from.x), third(to.y, from.y)],
   ];
 }
+
+/** The most power any wheel may get: what the plan uses, and some more to fix errors with. */
+export const mostPower = (plan: AutoPlan): number => Math.min(1, Math.max(0, ...plan.points.slice(1).map((p) => p.power)) / 100 + 0.2);
 
 export type Step =
   /** `marks` are things to do while driving, once the plan is this many seconds in. */
@@ -61,8 +70,9 @@ export function toSteps(plan: AutoPlan, limits: Limits): Step[] {
     do {
       const a = points[to]!;
       const b = points[++to]!;
-      const [h1, h2] = handles(a, b);
-      drive.curveTo(...h1, ...h2, b.x, b.y, b.headingDegrees, b.power / 100);
+      const bend = handles(a, b);
+      if (bend) drive.curveTo(...bend[0], ...bend[1], b.x, b.y, b.headingDegrees, b.power / 100);
+      else drive.lineTo(b.x, b.y, b.headingDegrees, b.power / 100);
     } while (to < points.length - 1 && !points[to]!.actions.some(stops));
     drive.plan(limits);
     const marks = [];

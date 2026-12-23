@@ -1,7 +1,6 @@
 import * as THREE from 'three';
-import type { Wheels } from '../drive/mecanum';
 import type { Frame, Simulation } from '../drive/simulation';
-import { RobotMesh, type RobotLook } from '../robot/mesh';
+import { RobotMesh, type RobotLook, type Working } from '../robot/mesh';
 import type { Alliance, RobotPose } from '../season/types';
 
 const BALL_NAMES = { pollen: 'Pollen', 'nectar-red': 'Red nectar', 'nectar-blue': 'Blue nectar' } as const;
@@ -65,14 +64,14 @@ export class FieldView {
     if (pose) this.ghost.setPose(pose);
   }
 
-  show(frame: Frame, wheelSpeeds: readonly Wheels[] | null, seconds: number): void {
+  show(frame: Frame, working: readonly Working[] | null, seconds: number): void {
     this.robots.forEach(({ mesh }, i) => {
       const robot = frame.robots[i];
       mesh.group.visible = Boolean(robot);
       if (!robot) return;
       mesh.setPose(robot.pose);
       mesh.aim(robot.aim);
-      if (wheelSpeeds?.[i]) mesh.spin(wheelSpeeds[i]!, seconds);
+      if (working?.[i]) mesh.work(working[i]!, seconds);
     });
     this.balls.forEach((mesh, i) => mesh.position.set(...frame.balls[i]!));
     let turned = false;

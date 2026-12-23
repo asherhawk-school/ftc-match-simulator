@@ -1,4 +1,4 @@
-import type { AutoPlan, PathPoint, Timeline } from '../auto/plan';
+import type { Action, AutoPlan, PathPoint, Timeline } from '../auto/plan';
 import { boxCorners, corners, gap } from '../drive/shapes';
 import type { RobotValues } from '../robot/profile';
 import { FIELD, FLOWER, flowerCenter, FLOWERS, loadingZone, MATCH, obstacles, ROBOT, side } from './biobuzz';
@@ -28,24 +28,62 @@ export function exampleAuto(alliance: Alliance, length: number = ROBOT.startSize
   };
 }
 
+/** Inches to aim past the front of a flower. */
+const PRESS = 0.7;
+
+/**
+ * Launches the pollen it starts with, picks up four from each flower on its own
+ * side, and launches those too. Three pollen tip the hive the first time, and
+ * eight tip it again (M 10.3.1 and GUIDE 11). With the placeholder launcher, shots
+ * from these spots still go in when the robot is a few inches off.
+ */
+export function intakeAndShootAuto(alliance: Alliance, length: number = ROBOT.startSize[0]): Pick<AutoPlan, 'name' | 'points'> {
+  const fetch: Action[] = [{ kind: 'intake', on: true }, { kind: 'wait', seconds: 1.8 }, { kind: 'intake', on: false }];
+  const launch: Action[] = [{ kind: 'launch', count: 4 }];
+  // Aims a little too far, so the robot presses against the flower even when it was set down slightly wrong.
+  const at = (turns: number): readonly [number, number, number] => {
+    const [x, y] = flowerCenter(turns);
+    const back = length / 2 + FLOWER.frontEdge - PRESS;
+    const inward = (turns * Math.PI) / 2;
+    return [x + back * Math.cos(inward), y + back * Math.sin(inward), (180 + turns * 90) % 360];
+  };
+  const [side1, side2] = FLOWERS.map(({ turns }) => at(turns)).filter(([x]) => x < 0).sort((a, b) => a[1] - b[1]);
+  return {
+    name: 'Intake and shoot',
+    points: [
+      point(-(FIELD.insideHalf - length / 2), 0, 0),
+      point(-39, -57, 57, { before: [-2, 22], actions: launch }),
+      point(...side1!, { before: [12, 0], after: [14, 6], actions: fetch }),
+      point(-39, 57, 303, { before: [-1, -26], after: [6, -16], actions: launch }),
+      point(...side2!, { before: [0, -16], after: [0, -16], actions: fetch }),
+      point(-39, 57, 303, { before: [6, -16], actions: launch }),
+      point(-56, 34, 270),
+    ].map((p) => turned(p, alliance)),
+  };
+}
+
+/** Ready-made autos to start from. */
+export const EXAMPLE_AUTOS = [exampleAuto, intakeAndShootAuto] as const;
+
 /** A fresh plan with only a start. */
 export function emptyAuto(alliance: Alliance, length: number = ROBOT.startSize[0]): PathPoint[] {
   return [turned(point(-(FIELD.insideHalf - length / 2), 0, 0), alliance)];
 }
 
 /** Problems a team should know about before running a plan. */
-export function planWarnings({ alliance, points }: AutoPlan, timeline: Timeline, values: Readonly<RobotValues>): string[] {
+export function planWarnings({ alliance, points, test }: AutoPlan, timeline: Timeline, values: Readonly<RobotValues>): string[] {
   const list: string[] = [];
   const size = { length: values.length, width: values.width };
   const start = points[0]!;
   const shape = corners(start, size);
   const s = side(alliance);
-  if (!touchesWall(start, size)) list.push('The robot has to touch the wall at the start (G304).');
+  if (!test && !touchesWall(start, size)) list.push('The robot has to touch the wall at the start (G304).');
   if (shape.some(([x]) => s * x < 0)) list.push("The robot has to start on your alliance's side (G304).");
   if (gap(shape, boxCorners(loadingZone(alliance))) < 0) list.push('The robot may not start in the loading zone (G304).');
   if (FLOWERS.some(({ turns }) => { const [x, y] = flowerCenter(turns); const r = FLOWER.halfWidth; return gap(shape, boxCorners({ x0: x - r, x1: x + r, y0: y - r, y1: y + r })) < -0.2; })) list.push('The robot may not start in a flower (G304).');
 
-  const blocks = obstacles(values.height).map(boxCorners);
+  // Pressing against a flower is fine, and the only way to get pollen out of one.
+  const blocks = obstacles(values.height).map((box, i) => ({ box: boxCorners(box), allowed: i < 2 ? 0.3 : 1.5 }));
   let outside = -1;
   let hit = -1;
   let across = -1;
@@ -54,7 +92,7 @@ export function planWarnings({ alliance, points }: AutoPlan, timeline: Timeline,
     for (let t = from; t <= end; t += 0.05) {
       const robot = corners(timeline.poseAt(t), size);
       if (outside < 0 && robot.some(([x, y]) => Math.max(Math.abs(x), Math.abs(y)) > FIELD.insideHalf + 0.3)) outside = point;
-      if (hit < 0 && blocks.some((b) => gap(robot, b) < -0.3)) hit = point;
+      if (hit < 0 && blocks.some(({ box, allowed }) => gap(robot, box) < -allowed)) hit = point;
       if (across < 0 && robot.some(([x]) => s * x < -1)) across = point;
     }
   }

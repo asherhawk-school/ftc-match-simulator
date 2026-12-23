@@ -9,6 +9,7 @@ export interface MatchSetup {
   alliance: Alliance;
   station: '1' | '2';
   auto: AutoChoice;
+  teleop: 'me' | 'itself';
   partner: Skill | 'none';
   opponents: Skill | 'none';
   second: 'nobody' | 'partner' | 'opponent';
@@ -30,7 +31,7 @@ const BASIC_AUTOS: readonly (readonly [AutoChoice, string])[] = [['still', 'Stan
 /** Setting up a match, following it, and its results. */
 export class MatchPanel {
   readonly node = el('section', 'panel mode-panel');
-  readonly setup: MatchSetup = { alliance: 'red', station: '1', auto: 'computer', partner: 'medium', opponents: 'medium', second: 'nobody', nectar: 'automatic' };
+  readonly setup: MatchSetup = { alliance: 'red', station: '1', auto: 'computer', teleop: 'me', partner: 'medium', opponents: 'medium', second: 'nobody', nectar: 'automatic' };
   private readonly form = el('div', 'form');
   private readonly live = el('div', 'form');
   private readonly results = el('div', 'form');
@@ -59,7 +60,9 @@ export class MatchPanel {
       text('h2', 'Set up a match'),
       this.alliance.node,
       select('Your start', [['1', 'Side wall'], ['2', 'Back or front wall']], setup.station, (v) => { setup.station = v; }).node,
-      this.auto.node, partner.node,
+      this.auto.node,
+      select('Driver control', [['me', 'I drive'], ['itself', 'My robot drives itself']], setup.teleop, (v) => { setup.teleop = v; }).node,
+      partner.node,
       select('Opponents', SKILLS, setup.opponents, (v) => { setup.opponents = v; }).node,
       second.node, this.secondNote,
       select('Your nectar', [['automatic', 'Comes in by itself'], ['me', 'I bring it in with N or Y']], setup.nectar, (v) => { setup.nectar = v; }).node,

@@ -4,7 +4,7 @@ import { startPower } from '../drive/model';
 import { grow, route, steer } from '../drive/navigate';
 import { STAND_STILL, type Orders, type SimRobot } from '../drive/robot';
 import { boxCorners, corners, gap, type Box } from '../drive/shapes';
-import type { Driver, Match } from '../match/match';
+import type { Driver, Situation } from '../match/match';
 import type { Ball } from '../physics/balls';
 import { bell, seededRandom } from '../robot/mechanisms';
 import { FIELD, FLOWER, flowerCenter, FLOWERS, loadingZone, MATCH, obstacles, side } from './biobuzz';
@@ -77,7 +77,12 @@ export class ComputerDriver implements Driver {
     this.random = seededRandom(seed);
   }
 
-  orders(robot: SimRobot, match: Match): Orders {
+  /** Whether this robot can score from anywhere. Null until it has looked. */
+  get canScore(): boolean | null {
+    return this.spots.size ? [...this.spots.values()].some((list) => list.length > 0) : null;
+  }
+
+  orders(robot: SimRobot, match: Situation): Orders {
     const seconds = match.sim.stepSeconds;
     this.thinkWait -= seconds;
     this.pause -= seconds;
@@ -97,7 +102,7 @@ export class ComputerDriver implements Driver {
     return this.work(robot, match, task);
   }
 
-  private work(robot: SimRobot, match: Match, task: Task): Orders {
+  private work(robot: SimRobot, match: Situation, task: Task): Orders {
     const pose = robot.pose;
     const { speed } = this.ability;
     const near = distance(pose, task.goal);
@@ -135,7 +140,7 @@ export class ComputerDriver implements Driver {
     return orders;
   }
 
-  private think(robot: SimRobot, match: Match): void {
+  private think(robot: SimRobot, match: Situation): void {
     const { time } = match.clock;
     if (!this.blocks.length) this.blocks = obstacles(robot.height);
     for (const [what, until] of this.avoid) if (until <= time) this.avoid.delete(what);
@@ -163,7 +168,7 @@ export class ComputerDriver implements Driver {
   }
 
   /** Whether to keep going with a task. Also follows a ball that rolls. */
-  private stillGood(robot: SimRobot, match: Match, task: Task): boolean {
+  private stillGood(robot: SimRobot, match: Situation, task: Task): boolean {
     const { time, left } = match.clock;
     const near = distance(robot.pose, task.goal);
     this.atGoal = near < 2.2 ? this.atGoal + THINK_EVERY : 0;
@@ -204,7 +209,7 @@ export class ComputerDriver implements Driver {
     }
   }
 
-  private choose(robot: SimRobot, match: Match): Task | null {
+  private choose(robot: SimRobot, match: Situation): Task | null {
     const auto = match.clock.phase === 'auto';
     const last = match.clock.left <= MATCH.finalSeconds;
     const { held } = robot;
@@ -225,7 +230,7 @@ export class ComputerDriver implements Driver {
 
   // ---- where to pick up
 
-  private bestBall(robot: SimRobot, match: Match, ownSide: boolean, nectarOnly: boolean): Task | null {
+  private bestBall(robot: SimRobot, match: Situation, ownSide: boolean, nectarOnly: boolean): Task | null {
     if (robot.held.length >= robot.values.capacity) return null;
     const rules = match.sim.game.rulesFor(() => robot.alliance);
     const others = match.sim.robots.filter((r) => r !== robot);
@@ -291,7 +296,7 @@ export class ComputerDriver implements Driver {
 
   // ---- where to launch from
 
-  private bestSpot(robot: SimRobot, match: Match, ownSide: boolean): Task | null {
+  private bestSpot(robot: SimRobot, match: Situation, ownSide: boolean): Task | null {
     const { up, tipping } = match.sim.game.hives[robot.alliance];
     if (tipping !== null) return null;
     const next = robot.held[0]!;
@@ -329,14 +334,14 @@ export class ComputerDriver implements Driver {
     return spots;
   }
 
-  private aimed(robot: SimRobot, match: Match, spot: RobotPose): RobotPose {
+  private aimed(robot: SimRobot, match: Situation, spot: RobotPose): RobotPose {
     const [ox, oy] = raisedOpening(robot.alliance, match.sim.game.hives[robot.alliance].up);
     return { ...spot, headingDegrees: deg(Math.atan2(oy - spot.y, ox - spot.x)) + this.aimOffset };
   }
 
   // ---- flowers
 
-  private bestFlower(robot: SimRobot, match: Match): Task | null {
+  private bestFlower(robot: SimRobot, match: Situation): Task | null {
     const hasNectar = robot.held.some((b) => b.kind !== 'pollen');
     if (!robot.held.length) return null;
     const { length, placeReach, placeHeight } = robot.values;
@@ -362,15 +367,15 @@ export class ComputerDriver implements Driver {
     return (best as { task: Task } | null)?.task ?? null;
   }
 
-  private flowers(match: Match) {
+  private flowers(match: Situation) {
     return readFlowers(match.sim.world.balls.all.filter((b) => b.state === 'free'));
   }
 
-  private isFull(match: Match, flower: number): boolean {
+  private isFull(match: Situation, flower: number): boolean {
     return match.sim.world.balls.all.some((b) => b.state === 'free' && b.position[2] + b.radius > FLOWER.topHeight - 0.5 && inFlower(b, flower));
   }
 
-  private nectarAround(robot: SimRobot, match: Match): boolean {
+  private nectarAround(robot: SimRobot, match: Situation): boolean {
     const claimed = this.claims(robot, match);
     return match.sim.world.balls.all.some((b) => b.kind === `nectar-${robot.alliance}` && b.state === 'free' && b.position[2] < b.radius + 1
       && !flowerNear(b) && !claimed.has(b) && !this.avoid.has(b));
@@ -379,7 +384,7 @@ export class ComputerDriver implements Driver {
   // ---- parking
 
   /** Where to park, once it is time to go there. */
-  private parkTime(robot: SimRobot, match: Match): RobotPose | null {
+  private parkTime(robot: SimRobot, match: Situation): RobotPose | null {
     const { phase, phaseLeft } = match.clock;
     if (phase === 'auto' ? !this.ability.parksInAuto : phase !== 'teleop') return null;
     if (phaseLeft > 15) return null;
@@ -394,7 +399,7 @@ export class ComputerDriver implements Driver {
 
   // ---- getting around
 
-  private routeTo(robot: SimRobot, match: Match, goal: RobotPose): Vec2[] {
+  private routeTo(robot: SimRobot, match: Situation, goal: RobotPose): Vec2[] {
     const { x, y } = robot.pose;
     const boxes = this.blocks.map((b) => grow(b, CLEAR));
     for (const r of match.sim.robots) {
@@ -415,7 +420,7 @@ export class ComputerDriver implements Driver {
     return this.blocks.length ? this.blocks : (this.blocks = obstacles(robot.height));
   }
 
-  private claims(robot: SimRobot, match: Match): ReadonlySet<Ball> {
+  private claims(robot: SimRobot, match: Situation): ReadonlySet<Ball> {
     const claimed = new Set<Ball>();
     match.sim.robots.forEach((r, i) => {
       const driver = match.drivers[i];
@@ -424,7 +429,7 @@ export class ComputerDriver implements Driver {
     return claimed;
   }
 
-  private isStuck(robot: SimRobot, match: Match): boolean {
+  private isStuck(robot: SimRobot, match: Situation): boolean {
     const { x, y } = robot.pose;
     const { time } = match.clock;
     if (match.fouls.pinning(robot) > 1.5) {

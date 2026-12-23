@@ -12,7 +12,7 @@ export { GUESSES } from './biobuzz';
 export { BiobuzzGame as Game } from './biobuzz.game';
 export { MATCH } from './biobuzz';
 export { ComputerDriver, parkingSpot, type Focus, type Skill } from './biobuzz.computer';
-export { emptyAuto, exampleAuto, planWarnings } from './biobuzz.autos';
+export { emptyAuto, EXAMPLE_AUTOS, exampleAuto, intakeAndShootAuto, planWarnings } from './biobuzz.autos';
 export { fieldMap } from './biobuzz.map';
 export { Fouls, type Penalty } from './biobuzz.fouls';
 export { LINES, NOTHING, rankingPoints, scoreMatch, type AllianceRecord, type AllianceScore, type LineId, type MatchRecord, type RankingPoints } from './biobuzz.scoring';

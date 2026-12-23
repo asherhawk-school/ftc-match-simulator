@@ -10,6 +10,7 @@ export interface DashboardEvents {
   openRobot(): void;
   toggleIntake(): void;
   enterNectar(): void;
+  driveItself(): void;
 }
 
 export interface Readout {
@@ -50,6 +51,7 @@ export class Dashboard {
   private readonly alliance;
   private readonly notice: HTMLButtonElement;
   private readonly setupRow: HTMLElement;
+  private readonly itself: HTMLButtonElement;
 
   constructor(events: DashboardEvents) {
     this.node.setAttribute('aria-label', 'Driving');
@@ -81,7 +83,10 @@ export class Dashboard {
     const row = el('div', 'row');
     this.setupRow = row;
     row.append(this.alliance.node, button('Reset', () => events.reset()));
-    this.node.append(this.notice, this.speed, this.held, list, wheels, actions, this.message, this.mode.node, row, this.help);
+    this.itself = button('', () => events.driveItself());
+    this.itself.className = 'primary';
+    this.setSelfDriving(false);
+    this.node.append(this.notice, this.itself, this.speed, this.held, list, wheels, actions, this.message, this.mode.node, row, this.help);
   }
 
   setMode(fieldRelative: boolean): void {
@@ -90,7 +95,11 @@ export class Dashboard {
 
   /** Choosing an alliance and starting over only make sense while driving alone. */
   setAlone(alone: boolean): void {
-    this.setupRow.hidden = !alone;
+    this.setupRow.hidden = this.itself.hidden = !alone;
+  }
+
+  setSelfDriving(on: boolean): void {
+    this.itself.textContent = on ? 'Stop, I will drive' : 'Watch it intake and shoot';
   }
 
   setAlliance(alliance: Alliance): void {
