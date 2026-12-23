@@ -91,6 +91,13 @@ export class Drive {
     return this;
   }
 
+  /** Adds a straight line. */
+  lineTo(x3: number, y3: number, headingDegrees: number, power: number): this {
+    const x0 = this.x[this.x.length - 1]!;
+    const y0 = this.y[this.y.length - 1]!;
+    return this.curveTo(x0 + (x3 - x0) / 3, y0 + (y3 - y0) / 3, x3 + (x0 - x3) / 3, y3 + (y0 - y3) / 3, x3, y3, headingDegrees, power);
+  }
+
   /** Works out how fast to go everywhere. Call once, after the last curve. */
   plan(limits: Limits): this {
     const count = this.x.length;
@@ -169,7 +176,8 @@ export class PathFollower {
   /** Front left, back left, front right, back right. */
   readonly powers: [number, number, number, number] = [0, 0, 0, 0];
 
-  constructor(private readonly limits: Limits) {}
+  /** No wheel gets more than `mostPower`, from 0 to 1, however far off the robot is. */
+  constructor(private readonly limits: Limits, private readonly mostPower = 1) {}
 
   /** Where the plan is, `time` seconds after it started. */
   aim(drive: Drive, time: number): void {
@@ -234,11 +242,12 @@ export class PathFollower {
     const bl = (f - s + t) * boost;
     const fr = (f - s - t) * boost;
     const br = (f + s - t) * boost;
-    const largest = Math.max(1, Math.max(Math.max(Math.abs(fl), Math.abs(bl)), Math.max(Math.abs(fr), Math.abs(br))));
-    this.powers[0] = fl / largest;
-    this.powers[1] = bl / largest;
-    this.powers[2] = fr / largest;
-    this.powers[3] = br / largest;
+    const largest = Math.max(this.mostPower, Math.max(Math.max(Math.abs(fl), Math.abs(bl)), Math.max(Math.abs(fr), Math.abs(br))));
+    const scale = this.mostPower / largest;
+    this.powers[0] = fl * scale;
+    this.powers[1] = bl * scale;
+    this.powers[2] = fr * scale;
+    this.powers[3] = br * scale;
   }
 
   /** Whether the robot arrived, or has waited long enough. */

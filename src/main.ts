@@ -34,6 +34,7 @@ const { season, checks } = currentSeason;
 const root = document.getElementById('app')!;
 const SAVED_ROBOT = 'ftc-simulator-robot';
 const SAVED_AUTOS = 'ftc-simulator-autos';
+const SAVED_EXPORT = 'ftc-simulator-export';
 
 async function start(): Promise<void> {
   await loadPhysics();
@@ -57,7 +58,7 @@ async function start(): Promise<void> {
   const field = buildField(season);
   scene.add(field);
 
-  let profile = loadProfile(readSaved());
+  let profile = loadProfile(readSaved(SAVED_ROBOT));
   const sim = new Simulation(season, field, profile);
   const aimLine = new AimLine();
   scene.add(aimLine.points);
@@ -75,6 +76,7 @@ async function start(): Promise<void> {
     openRobot: () => shell.toggleSide('robot', true),
     toggleIntake: () => controls.toggleIntake(),
     enterNectar: () => dashboard.say(mode.enterNectar(0)),
+    driveItself: () => drive.setSelfDriving(!drive.selfDriving),
   });
   const scoreboard = new Scoreboard();
   const robotPanel = new RobotPanel({
@@ -83,7 +85,11 @@ async function start(): Promise<void> {
     close: () => shell.toggleSide('robot', false),
   });
 
-  const drive = new DriveMode(sim, () => showRobots([]));
+  const drive = new DriveMode(sim, {
+    showRobots: () => showRobots([]),
+    selfDriving: (on) => dashboard.setSelfDriving(on),
+    say: (message) => dashboard.say(message),
+  });
   const match = new MatchMode(sim, season, {
     showRobots,
     allianceChosen: showAlliance,
@@ -107,6 +113,9 @@ async function start(): Promise<void> {
       view.setGhost(timeline && { values: profile.values, alliance: sim.alliance });
     },
     ghost: (pose) => view.moveGhost(pose),
+    profile: () => profile,
+    savedSettings: readSaved(SAVED_EXPORT),
+    saveSettings: (text) => save(SAVED_EXPORT, text),
   });
   const modes = { drive, match, auto };
   let modeName: ModeName = 'drive';
@@ -187,7 +196,7 @@ async function start(): Promise<void> {
     sim.setProfile(profile);
     mode.robotChanged();
     showProfile();
-    save(saveProfile(profile));
+    save(SAVED_ROBOT, saveProfile(profile));
   }
 
   function showView(name: ViewName): void {
@@ -259,13 +268,13 @@ async function start(): Promise<void> {
     const inputs = controls.readAll();
     const input = inputs[0]!;
     const frame = mode.tick(seconds, inputs);
-    view.show(frame, mode.live ? sim.robots.map((r) => r.chassis.last.wheelSpeeds) : null, Math.min(seconds, 0.1));
+    view.show(frame, mode.live ? sim.robots.map((r) => ({ wheels: r.chassis.last.wheelSpeeds, intake: r.orders.intake, launch: r.orders.launch && r.held.length > 0 })) : null, Math.min(seconds, 0.1));
     const { you } = sim;
     const pose = frame.robots[0]!.pose;
     const shot = mode.live ? you.mechanisms.preview(pose, you.chassis.velocity) : null;
     aimLine.show(shot);
     dashboard.update({
-      pose, step: you.chassis.last, powers: you.chassis.powers, slow: input.slow, intake: input.intake,
+      pose, step: you.chassis.last, powers: you.chassis.powers, slow: input.slow, intake: mode.live ? you.orders.intake : input.intake,
       held: you.held.map((b) => b.kind), capacity: profile.values.capacity,
       shotLinedUp: shot && shot.onTarget, placerLinedUp: you.mechanisms.placeTarget(pose) !== null,
       nectarLeft: sim.game.waiting(sim.alliance).length,
@@ -295,19 +304,19 @@ function storage(): Storage | null {
 }
 
 /** Some browsers block storage, for example in private windows. The simulator still works without it. */
-function readSaved(): string | null {
+function readSaved(key: string): string | null {
   try {
-    return localStorage.getItem(SAVED_ROBOT);
+    return localStorage.getItem(key);
   } catch {
     return null;
   }
 }
 
-function save(text: string): void {
+function save(key: string, text: string): void {
   try {
-    localStorage.setItem(SAVED_ROBOT, text);
+    localStorage.setItem(key, text);
   } catch (error) {
-    console.warn('These robot numbers will be lost when the page closes.', error);
+    console.warn('This will be lost when the page closes.', error);
   }
 }
 

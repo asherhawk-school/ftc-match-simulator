@@ -1,5 +1,5 @@
-/** Saves text as a file in the browser's download folder. */
-export function saveText(name: string, content: string, type = 'text/plain'): void {
+/** Saves a file in the browser's download folder. */
+export function saveFile(name: string, content: string | Uint8Array<ArrayBuffer>, type = 'text/plain'): void {
   const url = URL.createObjectURL(new Blob([content], { type }));
   const link = document.createElement('a');
   link.href = url;

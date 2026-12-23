@@ -3,7 +3,7 @@ import { STAND_STILL, type Orders, type SimRobot } from '../drive/robot';
 import type { Driver, Match } from '../match/match';
 import type { RobotPose } from '../season/types';
 import { PathFollower, type Limits } from './follower';
-import { limitsOf, patience, toSteps, type AutoPlan, type Step } from './plan';
+import { limitsOf, mostPower, patience, toSteps, type AutoPlan, type Step } from './plan';
 
 /** How far off things are in one run. All zero is a perfect run. */
 export interface Errors {
@@ -64,7 +64,8 @@ export class AutoDriver implements Driver {
   private readonly steps: readonly Step[];
   private readonly limits: Limits;
   private readonly follower: PathFollower;
-  private readonly measured: MeasuredPose;
+  /** Where the robot thinks it is. */
+  readonly measured: MeasuredPose;
   private time = 0;
   private intake = false;
   private marksDone = 0;
@@ -74,7 +75,7 @@ export class AutoDriver implements Driver {
   constructor(readonly plan: AutoPlan, robot: SimRobot, errors: Errors = NO_ERRORS) {
     this.limits = limitsOf(robot.values, robot.calibration);
     this.steps = toSteps(plan, this.limits);
-    this.follower = new PathFollower(this.limits);
+    this.follower = new PathFollower(this.limits, mostPower(plan));
     this.measured = new MeasuredPose(startOf(plan), errors);
     this.had = plan.points.length && robot.held.length;
   }
@@ -88,12 +89,12 @@ export class AutoDriver implements Driver {
     this.measured.update(robot.pose, seconds);
     let step = this.steps[this.index];
     while (step && this.isOver(step, robot)) {
+      if (step.kind === 'act' && step.action.kind === 'intake') this.intake = step.action.on;
       this.index += 1;
       this.time = 0;
       this.marksDone = 0;
       this.had = robot.held.length;
       step = this.steps[this.index];
-      if (step?.kind === 'act' && step.action.kind === 'intake') this.intake = step.action.on;
     }
     if (!step) this.finishedAt ??= match.time;
     const orders: Orders = { ...STAND_STILL, intake: this.intake, powers: this.hold(robot) };
@@ -103,13 +104,11 @@ export class AutoDriver implements Driver {
         this.marksDone += 1;
         if (action.kind === 'intake') this.intake = action.on;
       }
+      orders.intake = this.intake;
     } else if (step?.action.kind === 'launch') {
       orders.launch = robot.held.length > this.had - step.action.count;
     } else if (step?.action.kind === 'place' && robot.held.length > this.had - step.action.count) {
       orders.place = step.action.ball;
-    } else if (step?.action.kind === 'intake' && this.time === 0) {
-      this.intake = step.action.on;
-      orders.intake = this.intake;
     }
     this.time += seconds;
     return orders;
@@ -119,7 +118,7 @@ export class AutoDriver implements Driver {
     const { time } = this;
     if (step.kind === 'drive') return this.follower.isDone(step.drive, time, this.measured.x, this.measured.y, this.heading);
     const { action } = step;
-    if (action.kind === 'intake') return time > 0;
+    if (action.kind === 'intake') return true;
     if (action.kind !== 'wait' && (!robot.held.length || robot.held.length <= this.had - action.count)) return true;
     return time >= patience(action, robot.values);
   }

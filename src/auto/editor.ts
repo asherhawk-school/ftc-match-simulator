@@ -164,7 +164,9 @@ export function handlesAt({ points }: AutoPlan, index: number): { before: Vec2 |
   const p = points[index]!;
   const a = points[index - 1];
   const b = points[index + 1];
-  return { before: a ? handles(a, p)[1] : null, after: b ? handles(p, b)[0] : null };
+  // On a straight line a handle waits a third of the way along, ready to be dragged.
+  const third = (q: PathPoint): Vec2 => [p.x + (q.x - p.x) / 3, p.y + (q.y - p.y) / 3];
+  return { before: a ? handles(a, p)?.[1] ?? third(a) : null, after: b ? handles(p, b)?.[0] ?? third(b) : null };
 }
 
 /** The same auto for the other alliance: the field looks the same after half a turn. */

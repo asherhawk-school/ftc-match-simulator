@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "matches": "node scripts/matches.mjs",
+    "sdk": "node scripts/get-ftc-sdk.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

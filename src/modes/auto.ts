@@ -1,15 +1,21 @@
-import type { AutoDriver } from '../auto/driver';
-import { NO_ERRORS } from '../auto/driver';
+import { NO_ERRORS, startOf, type AutoDriver } from '../auto/driver';
 import { mirrored, PlanEditor } from '../auto/editor';
+import { movedFrom, TEST_PATHS } from '../auto/realTest';
 import { fromFile, Library, newId, plainName, toFile } from '../auto/library';
 import { limitsOf, Timeline, toSteps, type AutoPlan } from '../auto/plan';
 import { goalsFrom, isSettled, misses, outcomeOf, startAuto, summarize, USUAL_ERRORS, type ErrorSizes, type Goals, type Outcome } from '../auto/trials';
 import type { Frame, Simulation } from '../drive/simulation';
 import type { Match } from '../match/match';
-import { emptyAuto, exampleAuto, fieldMap, MATCH, planWarnings } from '../season';
+import { exportJava } from '../export';
+import { readSettings, withSetting, type ExportSettings } from '../export/settings';
+import { zip } from '../export/zip';
+import type { RobotProfile } from '../robot/profile';
+import { emptyAuto, EXAMPLE_AUTOS, fieldMap, MATCH, planWarnings } from '../season';
 import type { Alliance, RobotPose, Season, Vec2 } from '../season/types';
 import { AutoPanel } from '../ui/autoPanel';
-import { saveText } from '../ui/files';
+import { ComparePanel } from '../ui/comparePanel';
+import { ExportPanel } from '../ui/exportPanel';
+import { saveFile } from '../ui/files';
 import { PathCanvas } from '../ui/pathCanvas';
 import { Player } from '../ui/player';
 import { TimelineBar } from '../ui/timelineBar';
@@ -22,6 +28,9 @@ export interface AutoModeEvents {
   /** The plan as it is drawn on the 3D field, or null to clear it. */
   showPlan(timeline: Timeline | null): void;
   ghost(pose: RobotPose | null): void;
+  profile(): RobotProfile;
+  savedSettings: string | null;
+  saveSettings(text: string): void;
 }
 
 const RUNS = 100;
@@ -46,9 +55,13 @@ export class AutoMode implements Mode {
   private work: Work<Outcome> | null = null;
   private outcomes: Outcome[] = [];
   private trail: Vec2[] = [];
+  private settings: ExportSettings;
+  private readonly exporting: ExportPanel;
+  private readonly compare: ComparePanel;
 
   constructor(private readonly sim: Simulation, private readonly season: Season, readonly library: Library, private readonly events: AutoModeEvents) {
-    if (!library.plans.length) library.save(this.example(sim.alliance));
+    // The first one in the list is what opens, so save the bigger example last.
+    if (!library.plans.length) for (const make of EXAMPLE_AUTOS) library.save(this.example(make(sim.alliance, sim.you.values.length), sim.alliance));
     this.editor = new PlanEditor(library.plans[0]!, () => this.planChanged(), season.field.insideHalf);
     this.timeline = this.planned();
     this.canvas = new PathCanvas(this.editor, fieldMap(), season.field.insideHalf, () => sim.you.values, () => this.timeline);
@@ -56,18 +69,32 @@ export class AutoMode implements Mode {
     this.view = new AutoPanel(this.editor, {
       open: (id) => this.open(library.plans.find((p) => p.id === id)!),
       create: () => this.add({ id: newId(), name: 'New auto', alliance: this.plan.alliance, points: emptyAuto(this.plan.alliance, sim.you.values.length) }),
-      example: () => this.add(this.example(this.plan.alliance)),
+      example: (name) => this.addExample(name),
       duplicate: () => this.add({ ...structuredClone(this.plan), id: newId() }),
       mirror: () => this.add({ ...mirrored(this.plan), id: newId() }),
       remove: () => this.remove(),
       rename: (name) => { this.editor.change((p) => { p.name = library.freeName(name.trim() || 'Auto', p.id); }); },
-      download: () => saveText(`${plainName(this.plan.name)}.auto.json`, toFile(this.plan, season.name)),
+      download: () => saveFile(`${plainName(this.plan.name)}.auto.json`, toFile(this.plan, season.name)),
       read: (file) => void this.read(file),
       runMany: () => this.runMany(),
       stopMany: () => this.stopMany(),
       goals: (goals) => { this.goals = goals; this.goalsAreYours = true; this.showOutcomes(); },
       errors: (sizes) => { this.errors = sizes; this.stopMany(); this.clearOutcomes(); },
-    }, this.canvas.node, this.player.node, this.bar.node, this.errors);
+    }, this.canvas.node, this.player.node, this.bar.node, this.errors, [...EXAMPLE_AUTOS.map((make) => make('red').name), ...TEST_PATHS.map((t) => t.name)]);
+    this.settings = readSettings(events.savedSettings);
+    this.exporting = new ExportPanel(this.settings, {
+      changed: (settings) => this.setSettings(settings),
+      files: () => exportJava(this.plan, events.profile(), this.sim.calibration, this.settings),
+      save: (files) => (files.length === 1 ? saveFile(files[0]!.name, files[0]!.text) : saveFile(`${plainName(this.plan.name)}-java.zip`, zip(files), 'application/zip')),
+    });
+    this.compare = new ComparePanel({
+      settings: () => this.settings,
+      correct: (key, value) => {
+        this.setSettings(withSetting(this.settings, key, value));
+        this.exporting.setSettings(this.settings);
+      },
+    });
+    this.view.extra.append(this.exporting.node, this.compare.node);
     this.panel = this.view.node;
     this.player.load(MATCH.autoSeconds, false);
     this.view.setRunning(null, RUNS);
@@ -79,9 +106,21 @@ export class AutoMode implements Mode {
     return this.editor.plan;
   }
 
-  private example(alliance: Alliance): AutoPlan {
-    const { name, points } = exampleAuto(alliance, this.sim.you.values.length);
+  private example({ name, points }: Pick<AutoPlan, 'name' | 'points'>, alliance: Alliance): AutoPlan {
     return { id: newId(), name: this.library.freeName(name), alliance, points };
+  }
+
+  private addExample(name: string): void {
+    const test = TEST_PATHS.find((t) => t.name === name);
+    if (test) this.add({ ...structuredClone(test), id: newId() });
+    const { alliance } = this.plan;
+    const made = EXAMPLE_AUTOS.map((make) => make(alliance, this.sim.you.values.length)).find((e) => e.name === name);
+    if (made) this.add(this.example(made, alliance));
+  }
+
+  private setSettings(settings: ExportSettings): void {
+    this.settings = settings;
+    this.events.saveSettings(JSON.stringify(settings));
   }
 
   private planned(): Timeline {
@@ -124,6 +163,7 @@ export class AutoMode implements Mode {
     this.view.show(this.timeline, planWarnings(this.plan, this.timeline, this.sim.you.values));
     this.bar.show(this.timeline);
     this.events.showPlan(this.timeline);
+    this.exporting.refresh();
     this.canvas.draw();
   }
 
@@ -143,7 +183,10 @@ export class AutoMode implements Mode {
 
   private remove(): void {
     this.library.remove(this.plan.id);
-    if (!this.library.plans.length) this.library.save(this.example(this.plan.alliance));
+    if (!this.library.plans.length) {
+      const { alliance } = this.plan;
+      this.library.save(this.example(EXAMPLE_AUTOS[0](alliance, this.sim.you.values.length), alliance));
+    }
     this.open(this.library.plans[0]!);
   }
 
@@ -166,6 +209,7 @@ export class AutoMode implements Mode {
     this.stale = false;
     this.events.showRobots([]);
     this.view.setOutcome('');
+    this.compare.setSimulated(null);
   }
 
   tick(seconds: number): Frame {
@@ -204,6 +248,7 @@ export class AutoMode implements Mode {
   private finish(run: NonNullable<AutoMode['run']>): void {
     const outcome = outcomeOf(run.match, run.driver, this.sim);
     run.outcome = outcome;
+    this.compare.setSimulated(movedFrom(startOf(this.plan), outcome.end));
     const did: string[] = [outcome.leave && 'left the wall', outcome.tips > 0 && `tipped the hive ${outcome.tips === 1 ? 'once' : `${outcome.tips} times`}`, outcome.parked && 'parked'].filter((d) => d !== false);
     const list = did.length < 2 ? did.join() : `${did.slice(0, -1).join(', ')} and ${did.at(-1)}`;
     const seconds = run.driver.finishedAt;

@@ -7,7 +7,7 @@ import { number, select } from './form';
 export interface AutoPanelEvents {
   open(id: string): void;
   create(): void;
-  example(): void;
+  example(name: string): void;
   duplicate(): void;
   mirror(): void;
   remove(): void;
@@ -49,7 +49,7 @@ export class AutoPanel {
   private running = false;
   private goals: Goals = { leave: true, tips: 0, park: false };
 
-  constructor(private readonly editor: PlanEditor, private readonly events: AutoPanelEvents, canvas: HTMLElement, player: HTMLElement, timeline: HTMLElement, errors: ErrorSizes) {
+  constructor(private readonly editor: PlanEditor, private readonly events: AutoPanelEvents, canvas: HTMLElement, player: HTMLElement, timeline: HTMLElement, errors: ErrorSizes, examples: readonly string[]) {
     this.node.setAttribute('aria-label', 'Autonomous');
     this.list.list.ariaLabel = 'Saved autos';
     const files = el('input');
@@ -66,7 +66,16 @@ export class AutoPanel {
     this.name.ariaLabel = 'Name of this auto';
     this.name.addEventListener('change', () => events.rename(this.name.value));
     const top = el('div', 'row head');
-    top.append(this.list.node, button('New', () => events.create()), button('Example', () => events.example()), button('Open file', () => files.click()), files);
+    const add = el('select', 'add');
+    add.ariaLabel = 'Add an auto';
+    add.append(new Option('Add', ''), new Option('Empty auto', 'new'), ...examples.map((name) => new Option(name, `example ${name}`)));
+    add.addEventListener('change', () => {
+      const chosen = add.value;
+      add.value = '';
+      if (chosen === 'new') events.create();
+      else if (chosen) events.example(chosen.slice(8));
+    });
+    top.append(this.list.node, add, button('Open file', () => files.click()), files);
     this.undo = button('Undo', () => editor.undo());
     this.redo = button('Redo', () => editor.redo());
     const tools = el('div', 'row head');

@@ -38,7 +38,7 @@ export function readPlan(data: unknown): AutoPlan | null {
   const points = data.points.map(readPoint);
   if (points.some((p) => p === null)) return null;
   const name = typeof data.name === 'string' && data.name.trim() ? data.name.trim().slice(0, 40) : 'Auto';
-  return { id: typeof data.id === 'string' ? data.id : newId(), name, alliance: data.alliance, points: points as PathPoint[] };
+  return { id: typeof data.id === 'string' ? data.id : newId(), name, alliance: data.alliance, points: points as PathPoint[], ...(data.test === true && { test: true }) };
 }
 
 function readPoint(p: unknown): PathPoint | null {
