@@ -8,24 +8,32 @@ Things the official manual does not settle. Section numbers are from the Competi
 
 The simulator uses placeholders for all six of these. Enter the real ones under **Robot**: top speed forward, top speed sideways, top turning speed, time to full speed, stopping distance, and weight.
 
-## Needed before stage 3 (balls and scoring)
+## Still open from stage 3 (balls and scoring)
 
 ### 2. Is there a penalty for putting pollen in a flower before the last 60 seconds?
 
 - G410 only bans nectar: a major foul for each one.
 - Section 10.5.2 says flower scoring cannot begin until one minute is left "per G410", and that anything scored earlier still counts but is "subject to penalties".
 - It is not clear whether early pollen is penalized. This one is worth asking on FIRST's official Q&A.
+- None of the example matches place pollen early, so nothing here depends on a guess. It has to be settled before stage 4 detects fouls.
 
 ### 3. How heavy and how bouncy are the balls?
 
 - No official source gives either. The only clue is how field staff set the hive: 8 pollen tips it, and so does 3 nectar with 3 pollen. One pollen fewer in either case does not.
 - Weigh about 10 of each ball and take the average. Drop each from 36 inches onto a field tile and record how high it bounces.
-- `GUESSES` in `src/season/biobuzz.ts` is empty until then.
+- Until then the simulator uses guesses: 0.9 oz for pollen, 1.35 oz for nectar, and an 8 inch bounce. Change them under **Robot**.
+- The hive setup means a nectar should weigh between 1.33 and 1.67 times a pollen. If your real balls do not, tell me, because the tipping weight would need another look.
 
-### 4. How tall is the pickup opening at the bottom of a flower?
+### 4. What does the bottom of a flower really look like?
 
 - The manual gives 3.55 inches. The simulator measures that from the lower ring. The manual does not clearly say whether it is from the ring or from the tile.
-- The middle ring opening (3.73) comes from one point in the CAD, so check it on a real flower too.
+- The middle ring opening is 3.5 inches here. That lets pollen through and stops nectar, which matches figure 10-5 and G418. Measure a real one.
+- Take pollen out of a real flower a few times. Does the pollen above always drop, or does it sometimes jam? In the simulator it never jams.
+
+### 8. How far into a cell must a ball be to count?
+
+- The manual does not say how much of a ball has to be inside a raised cell. The simulator counts it when the ball's center is inside.
+- It rarely matters, because balls settle at the bottom. It could for a ball resting on the rim of a full cell.
 
 ## Needed before stage 6 (Java export)
 
