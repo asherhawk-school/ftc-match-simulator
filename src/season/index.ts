@@ -15,5 +15,5 @@ export { ComputerDriver, parkingSpot, type Focus, type Skill } from './biobuzz.c
 export { emptyAuto, EXAMPLE_AUTOS, exampleAuto, intakeAndShootAuto, planWarnings } from './biobuzz.autos';
 export { fieldMap } from './biobuzz.map';
 export { Fouls, type Penalty } from './biobuzz.fouls';
-export { LINES, NOTHING, rankingPoints, scoreMatch, type AllianceRecord, type AllianceScore, type LineId, type MatchRecord, type RankingPoints } from './biobuzz.scoring';
+export { LINES, NOTHING, rankingPoints, readFlower, scoreMatch, type AllianceRecord, type AllianceScore, type LineId, type MatchRecord, type RankingPoints } from './biobuzz.scoring';
 export { isParked, touchesWall } from './biobuzz.referee';

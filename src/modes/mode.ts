@@ -4,7 +4,7 @@ import type { PlaceKind } from '../robot/mechanisms';
 import type { AllianceScore } from '../season';
 import type { Alliance } from '../season/types';
 
-export type ModeName = 'drive' | 'match' | 'auto';
+export type ModeName = 'drive' | 'match' | 'auto' | 'practice';
 
 /** One way to use the simulator. Only one is on at a time, and it owns the field while it is. */
 export interface Mode {

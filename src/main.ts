@@ -17,7 +17,9 @@ import { AutoMode } from './modes/auto';
 import { DriveMode } from './modes/drive';
 import { MatchMode } from './modes/match';
 import type { Mode, ModeName } from './modes/mode';
+import { PracticeMode } from './modes/practice';
 import { loadPhysics } from './physics/world';
+import { History } from './practice/sessions';
 import { AimLine } from './robot/aimLine';
 import { loadProfile, ruleWarnings, saveProfile, stillPlaceholders, withPlaceholder, withValue, type RobotProfile } from './robot/profile';
 import { currentSeason } from './season';
@@ -35,6 +37,7 @@ const root = document.getElementById('app')!;
 const SAVED_ROBOT = 'ftc-simulator-robot';
 const SAVED_AUTOS = 'ftc-simulator-autos';
 const SAVED_EXPORT = 'ftc-simulator-export';
+const SAVED_PRACTICE = 'ftc-simulator-practice';
 
 async function start(): Promise<void> {
   await loadPhysics();
@@ -97,7 +100,7 @@ async function start(): Promise<void> {
     controllers: () => controls.connected,
     values: () => profile.values,
     auto: (choice) => autoFor(choice),
-    finished: () => {},
+    finished: (session) => history.add(session),
   });
   const library = new Library(SAVED_AUTOS, storage());
   const pathLine = new PathLine();
@@ -117,7 +120,9 @@ async function start(): Promise<void> {
     savedSettings: readSaved(SAVED_EXPORT),
     saveSettings: (text) => save(SAVED_EXPORT, text),
   });
-  const modes = { drive, match, auto };
+  const history = new History(SAVED_PRACTICE, storage());
+  const practice = new PracticeMode(sim, season, history, showRobots);
+  const modes = { drive, match, auto, practice };
   let modeName: ModeName = 'drive';
   let mode: Mode = drive;
 
@@ -183,6 +188,7 @@ async function start(): Promise<void> {
   function setFieldRelative(on: boolean): void {
     sim.fieldRelative = on;
     match.setFieldRelative(on);
+    practice.setFieldRelative(on);
     dashboard.setMode(on);
   }
 

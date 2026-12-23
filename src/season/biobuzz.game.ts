@@ -4,7 +4,7 @@ import type { DriveWorld } from '../physics/world';
 import type { MechanismRules } from '../robot/mechanisms';
 import { ALLIANCES, BALL, FIELD, FLOWER, flowerCenter, FLOWERS, HIVE_LOCAL, HIVE_START, hiveTilt, loadingZone, MATCH, ROBOT, side } from './biobuzz';
 import {
-  inCell, inGarden, isParked, raisedOpening, readFlowers, tipPoint, toHive, withinOpening, type Footprint, type HiveEnd,
+  inCell, inFlower, inGarden, isParked, raisedOpening, readFlowers, tipPoint, toHive, withinOpening, type Footprint, type HiveEnd,
 } from './biobuzz.referee';
 import { NOTHING, scoreMatch, type AllianceRecord, type AllianceScore, type MatchRecord } from './biobuzz.scoring';
 import type { Alliance, RobotPose, Vec3 } from './types';
@@ -112,6 +112,16 @@ export class BiobuzzGame {
   /** Every ball and hive has stopped moving, so the referees can count. */
   get settled(): boolean {
     return !this.lost.size && ALLIANCES.every((a) => this.hives[a].tipping === null) && this.balls.all.every((b) => b.state !== 'free' || b.resting);
+  }
+
+  /** Whether a ball is in this alliance's raised cell right now. */
+  isInRaisedCell(ball: Ball, alliance: Alliance): boolean {
+    return ball.state === 'free' && inCell(ball, alliance, this.hives[alliance].up, this.hives[alliance].degrees);
+  }
+
+  /** Pollen lying loose on the tiles, for drills that hand it back. */
+  loosePollen(): Ball[] {
+    return this.balls.all.filter((b) => b.kind === 'pollen' && b.state === 'free' && b.position[2] < b.radius + 1 && !FLOWERS.some((_, i) => inFlower(b, i)));
   }
 
   /** G426: nectar this drive team may put on the field right now without a foul. */

@@ -17,6 +17,7 @@ const MODES: readonly [ModeName, string][] = [
   ['drive', 'Drive'],
   ['match', 'Match'],
   ['auto', 'Auto'],
+  ['practice', 'Practice'],
 ];
 
 export interface ShellEvents {

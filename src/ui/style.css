@@ -113,6 +113,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .dashboard .group button { flex: 1; padding: 4px 8px; }
 .dashboard .row { display: flex; gap: 8px; }
 .dashboard .row > .group { flex: 1; }
+.dashboard > button.primary { border: 1px solid var(--accent); border-radius: 8px; background: var(--accent); color: #fff; padding: 6px 10px; }
+.dashboard > button.primary:hover { background: #33373c; }
 .dashboard .row > button { border: 1px solid var(--line); border-radius: 8px; background: none; padding: 0 14px; }
 .dashboard .row > button:hover { background: var(--hover); }
 .dashboard .row > button { flex: 1; padding: 5px 8px; white-space: nowrap; }
@@ -232,11 +234,39 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .mode-panel .good { color: #1b7a3d; }
 .mode-panel .bad { color: #b3141d; }
 .export .field input[type='text'] { width: 150px; }
+details[open].compare > * + *, .export details[open] > * + * { margin-top: 8px; }
 .files { list-style: none; margin: 0; padding: 0; }
 .files li { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 10px; padding: 4px 0; border-bottom: 1px solid var(--line); }
 .files small { color: var(--muted); }
 .mode-panel button.link { border: 0; padding: 2px 0; text-align: left; text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
 .export pre { margin: 0; max-height: 340px; overflow: auto; padding: 10px; border-radius: 6px; background: #f3f4f5; font-size: 12px; line-height: 1.45; }
+
+.practice { width: 360px; }
+.practice dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 0; }
+.practice dt { color: var(--muted); }
+.practice dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.advice { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
+.practice .results td, .practice .results th { padding-right: 4px; }
+.practice .results td:first-child, .practice .results th:first-child { text-align: left; }
+.chart { margin: 0; }
+.chart figcaption { font-size: 13px; margin-bottom: 4px; }
+.chart .plot { position: relative; }
+.chart svg { display: block; width: 100%; border-radius: 4px; }
+.chart text { font-size: 11px; fill: #5b6168; font-variant-numeric: tabular-nums; }
+.chart .value { font-weight: 600; fill: #17191c; }
+.chart .grid { stroke: #e3e5e7; stroke-width: 1; }
+.chart .cross { stroke: #9aa0a6; stroke-width: 1; }
+.chart .series { fill: none; stroke: #257de0; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart .dot { fill: #257de0; stroke: #ffffff; stroke-width: 2; }
+.chart .tip { position: absolute; top: -2px; padding: 3px 7px; border: 1px solid var(--line); border-radius: 5px; background: var(--panel); font-size: 12px; white-space: nowrap; pointer-events: none; }
+.chart table { width: 100%; font-size: 13px; }
+.chart .n { text-align: right; font-variant-numeric: tabular-nums; }
+.answer { font-weight: 600; }
+.bar-row { display: grid; gap: 3px; }
+.bar-row b { font-weight: 500; font-size: 13px; }
+.bar-row span i { display: block; height: 10px; background: #257de0; border-radius: 0 4px 4px 0; }
+.bar-row .n { font-size: 13px; color: var(--muted); }
+[data-mode='practice'] .measure { left: 392px; }
 
 .fatal { padding: 48px 24px; max-width: 46ch; }
 
@@ -269,4 +299,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
   .side { left: 8px; right: 8px; bottom: 8px; top: 40%; width: auto; max-width: none; }
   .measure { left: 8px; bottom: auto; top: 100px; width: 250px; }
   .status { left: 8px; bottom: 8px; max-width: calc(100% - 16px); }
+}
+/* The top bar needs three rows here. */
+@media (max-width: 600px) {
+  .column { top: 146px; }
+  .measure { top: 212px; }
 }

@@ -1,8 +1,10 @@
 import type { DriverInput } from '../drive/controls';
 import type { Frame, Simulation } from '../drive/simulation';
 import { PARKED, startMatch } from '../match/lineup';
-import { type Clock, type Driver, type Match } from '../match/match';
+import { TELEOP_START, type Clock, type Driver, type Match } from '../match/match';
 import { PersonDriver } from '../match/person';
+import type { Session } from '../practice/sessions';
+import { Tracker } from '../practice/tracker';
 import type { PlaceKind } from '../robot/mechanisms';
 import type { RobotValues } from '../robot/profile';
 import { ComputerDriver, MATCH } from '../season';
@@ -10,6 +12,7 @@ import type { Alliance, RobotPose, Season } from '../season/types';
 import { foulEntry, MatchPanel, type AutoChoice, type LogEntry } from '../ui/matchPanel';
 import { clockText, Player } from '../ui/player';
 import type { Mode, Status } from './mode';
+import { sessionOf } from './session';
 
 export interface MatchModeEvents {
   /** The robots on the field changed. */
@@ -21,7 +24,8 @@ export interface MatchModeEvents {
   values(): Readonly<RobotValues>;
   /** A saved auto as something that can drive, with where it starts. */
   auto(choice: AutoChoice): { driver: Driver; start?: RobotPose } | null;
-  finished(match: Match, you: Alliance): void;
+  /** You drove a whole match, so it counts as practice. */
+  finished(session: Session): void;
 }
 
 const COUNTDOWN = 3;
@@ -42,6 +46,7 @@ export class MatchMode implements Mode {
   private paused = false;
   private replaying = false;
   private seed = 1;
+  private tracker: Tracker | null = null;
   private readonly player = new Player((t) => {
     const from = this.match?.recording.times[0] ?? 0;
     return clockText(Math.max(0, this.clockAt(from + t).phaseLeft));
@@ -102,6 +107,7 @@ export class MatchMode implements Mode {
     this.events.twoPeople(second !== 'nobody');
     const drivers = this.match.drivers;
     this.events.showRobots(this.sim.robots.map((r, i) => (i === 0 ? (teleop === 'itself' ? 'Your robot' : 'You') : drivers[i] === this.people[1] ? 'Driver 2' : r.alliance === alliance ? 'Partner' : '')));
+    this.tracker = null;
     this.paused = false;
     this.replaying = false;
     this.countdown = COUNTDOWN;
@@ -122,7 +128,7 @@ export class MatchMode implements Mode {
       return this.sim.frame;
     }
     this.people.forEach((p, i) => { p.input = inputs[i] ?? p.input; });
-    this.sim.run(seconds, () => match.step());
+    this.sim.run(seconds, () => this.step(match));
     this.view.follow(this.log(match));
     if (match.result) this.finish(match);
     return this.sim.frame;
@@ -132,7 +138,15 @@ export class MatchMode implements Mode {
     this.view.showResults(match.result!, this.sim.alliance, this.player.node);
     this.player.load(this.recordedLength, false);
     this.events.twoPeople(false);
-    this.events.finished(match, this.sim.alliance);
+    if (this.tracker && this.view.setup.teleop === 'me') this.events.finished(sessionOf('match', match, this.tracker, this.sim.alliance));
+  }
+
+  /** One physics step. Your trips and shots only count in driver control. */
+  private step(match: Match): void {
+    match.step();
+    if (match.time < TELEOP_START) return;
+    this.tracker ??= new Tracker(this.sim, this.sim.you);
+    this.tracker.step(this.sim.stepSeconds);
   }
 
   private log(match: Match): LogEntry[] {
