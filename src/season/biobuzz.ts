@@ -348,7 +348,7 @@ function frame(): FieldElement {
     id: 'crossbar', color: COLOR.metal,
     shape: { kind: 'beam', from: [-apexX, 0, apexZ], to: [apexX, 0, apexZ], width: b, height: b },
   });
-  return { id: 'hive-frame', name: 'Hive frame', parts };
+  return { id: 'hive-frame', name: 'Hive frame', solid: true, parts };
 }
 
 const rad = (degrees: number) => (degrees * Math.PI) / 180;
@@ -542,7 +542,7 @@ function flowers(): FieldElement[] {
     const x = -f.fromCenter;
     const y = -f.alongWall;
     return {
-      id, name, parts,
+      id, name, parts, solid: true,
       position: [x * Math.cos(angle) - y * Math.sin(angle), x * Math.sin(angle) + y * Math.cos(angle), 0],
       rotation: { axis: 'z', degrees: turns * 90 },
     };

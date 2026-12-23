@@ -52,6 +52,8 @@ export interface FieldElement {
   position?: Vec3;
   /** Turn about one field axis. Moving elements, like a hive, change `degrees`. */
   rotation?: { axis: 'x' | 'z'; degrees: number };
+  /** Robots bump into it. Field walls do not need this, they come from `Season.field`. */
+  solid?: boolean;
   parts: readonly Part[];
 }
 
