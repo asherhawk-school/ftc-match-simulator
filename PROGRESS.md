@@ -42,12 +42,18 @@ Rules checked against: section 9 at Team Update 06, section 10 at Team Update 14
 - Fouls (G402, G407, G410, G417, G421, G426), ranking points, a results screen and replay
 - Your robot can also play the whole match by itself, or start with an auto you made
 
-**"Done when" result:** met. A full match was played in the browser from start to final score, with the results, foul list, replay and a second driver checked. 100 automatic matches finished with no errors on commit `23fe3bd`, and a test plays 2 matches on every version since. Average alliance score: easy 107, medium 161, hard 187.
+**"Done when" result:** met. A full match was played in the browser from start to final score, with the results, foul list, replay and a second driver checked. 100 automatic matches finished with no errors on commit `ffb6fdc`, and a test plays 2 matches on every version since. Average alliance score: easy 107, medium 161, hard 187.
 
 **A robot that picks up and launches by itself**
 - In **Drive**, press **Watch it intake and shoot**. Moving a stick or pressing a drive key takes over again
 - The robot model has a spinning intake, a ball tray and a flywheel launcher with a hood
 - The auto "Intake and shoot" launches 4 pollen, picks up 4 from each flower on its side, launches those and parks. It tips the hive twice and scores 48 points. With random errors, 91 of 100 runs did all of that (placeholder robot)
+
+**A real robot and real ball weights (December 23, 2026)**
+- The simulator starts with goBILDA's mecanum StarterBot. Each number on the **Robot** screen says where it came from: measured by Team 38063, published by goBILDA, or an estimate. Your own numbers go on top
+- Ball weights are the ones AndyMark lists for the official balls. A hive now takes 4.5 seconds to tip, from two teams' timings, where it used to take 1
+- The example autos move to where the robot's own launcher scores from, and work with an intake on any side
+- With the StarterBot, "Intake and shoot" tipped the hive twice and parked in 92 of 100 runs with random errors. The other 8 tipped it once and still parked
 
 **Stage 5: Path editor**
 - Field map, curves, headings, actions, a timeline, warnings, mirroring, and saving and opening files
@@ -79,18 +85,20 @@ Rules checked against: section 9 at Team Update 06, section 10 at Team Update 14
 ## Next
 1. Enter the real robot's driving numbers under **Robot**. That finishes stage 2.
 2. Do the real robot test. That finishes stage 7.
-3. Weigh and drop-test real balls, and measure the intake and launcher.
+3. Drop-test real balls, time a real hive, and measure the intake and launcher.
 4. Answer the open questions in [QUESTIONS.md](QUESTIONS.md).
 
 ## Known bugs and limits
 
-- **The robot's driving numbers are placeholders.** They are typical-sounding guesses, not from the manual or a real robot. Do not use the simulator to judge timing until they are replaced.
+- **The robot's driving numbers are not yours.** Some are another team's measurements and some are estimates. Do not use the simulator to judge your timing until you enter your own.
 - No real controller has been tried. The gamepad code was tested with a simulated one.
 - The battery and motor current values in `src/drive/model.ts` are guesses too.
-- **Every intake, launcher, placer and ball number is a placeholder or a guess too.** Do not trust launch accuracy until it is checked with the real robot.
+- The StarterBot's launch speed and angle are worked out from where Team 38063 scores, not measured. The scatter of its shots, its tire grip and the ball bounce are guesses. Do not trust launch accuracy until it is checked with a real robot.
+- Computer robots still use the made-up placeholder robot.
 - Drive mode has no match clock or fouls. Use Match mode for a full score.
 - The intake never picks up the other alliance's nectar, or nectar from the bottom of a flower. A real robot could, and it would be a foul (G408, G418).
-- Balls launch from the middle of the robot, in the order they were picked up.
+- Balls launch in the order they were picked up.
+- The example autos look for a spot where your launcher reaches the raised cell. A very fast, flat launcher can still bounce balls back out, so check the success rate under **Auto**.
 - Pollen never jams inside a flower. Invisible guides above the middle ring make sure of it, because no source shows how the real ring does it (question 4).
 - A ball counts as in a cell when its center is inside (question 8).
 - What counts as ramming the hive frame or pinning a robot is my reading of the rules, since the manual leaves it to the referee (question 9).
@@ -99,9 +107,8 @@ Rules checked against: section 9 at Team Update 06, section 10 at Team Update 14
 - Strategy tests are only as good as the numbers on the Robot screen. Do not plan a real match around them until those are measured.
 - The robot cannot tip over or ride up on anything.
 - On a phone you need a controller. There are no touch controls.
-- Robot numbers, autos, hardware names and practice results are saved in the browser, for one address. A different browser, or `npm run dev` picking a different port, starts from placeholders again.
+- Robot numbers, autos, hardware names and practice results are saved in the browser, for one address. A different browser, or `npm run dev` picking a different port, starts from the StarterBot again.
 - The dev server set up in `.claude/launch.json` uses port 5178 and will not start if another program has that port. `npm run dev` picks a free one.
-- `npm run build` warns that the main file is large. That is mostly the physics and 3D libraries and does no harm.
 
 ## Commands
 

@@ -6,7 +6,7 @@ Things the official manual does not settle. Section numbers are from the Competi
 
 ### 7. How does your robot really drive?
 
-The simulator uses placeholders for all six of these. Enter the real ones under **Robot**: top speed forward, top speed sideways, top turning speed, time to full speed, stopping distance, and weight.
+The simulator now starts with goBILDA's [mecanum StarterBot](https://www.gobilda.com/ftc-starterbot-with-mecanum-wheels-resource-guide-2026-2027/). Its top speeds and stopping distance come from Team 38063's measurements, and its weight, turning speed and time to full speed are estimates. None of them are yours. Enter the real ones under **Robot**: top speed forward, top speed sideways, top turning speed, time to full speed, stopping distance, and weight.
 
 ## Still open about balls and scoring
 
@@ -17,12 +17,12 @@ The simulator uses placeholders for all six of these. Enter the real ones under 
 - It is not clear whether early pollen is penalized. This one is worth asking on FIRST's official Q&A.
 - Match mode lists early pollen as a note and gives no penalty. None of the example matches place pollen early.
 
-### 3. How heavy and how bouncy are the balls?
+### 3. How bouncy are the balls, and how long does a hive take to tip?
 
-- No official source gives either. The only clue is how field staff set the hive: 8 pollen tips it, and so does 3 nectar with 3 pollen. One pollen fewer in either case does not.
-- Weigh about 10 of each ball and take the average. Drop each from 36 inches onto a field tile and record how high it bounces.
-- Until then the simulator uses guesses: 0.9 oz for pollen, 1.35 oz for nectar, and an 8 inch bounce. Change them under **Robot**.
-- The hive setup means a nectar should weigh between 1.33 and 1.67 times a pollen. If your real balls do not, tell me, because the tipping weight would need another look.
+- **Weight is answered (December 23, 2026).** [AndyMark](https://andymark.com/products/biobuzz-scoring-elements), who sell the official balls, list 0.055 lb for pollen and 0.091 lb for nectar. That is 0.88 and 1.456 oz, or about 25 and 41 g.
+- Those weights fit how field staff set the hive: 8 pollen tips it, and so does 3 nectar with 3 pollen, but one pollen fewer does not. That only works if a nectar weighs 1.33 to 1.67 times a pollen, and AndyMark's weigh 1.65 times.
+- **Bounce is still a guess: 8 inches after a 36 inch drop.** I found no published test. Other teams' simulators use guesses too. Drop each ball from 36 inches onto a field tile and record how high the bottom of the ball gets.
+- **Tipping is an estimate: 4.5 seconds.** [Team 14343](https://www.chiefdelphi.com/t/ftc-14343-escape-velocity-biobuzz-build-thread/524080) timed 4.76 s from the last pollen landing to a scored tip, in one test. [Team 38063](https://github.com/XrxcGH/FTC_2026_2027_Team38063) plans for 5.5 s from the launch, and has seen 3.4 to 6.5. Film a few to check.
 
 ### 4. What does the bottom of a flower really look like?
 

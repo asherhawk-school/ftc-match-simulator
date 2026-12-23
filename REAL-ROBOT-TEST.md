@@ -3,7 +3,7 @@
 Do these in order, and stop at any step that fails. Always have someone ready to press stop on the Driver Hub.
 
 ## Before you start
-1. On the **Robot** screen, replace the placeholder driving numbers with your measurements. `RobotHardware.java` lists any that are still missing.
+1. On the **Robot** screen, replace the driving numbers with measurements from your robot. `RobotHardware.java` lists any that are still missing.
 2. In **Auto**, open **Your robot's hardware** and enter the names from your robot configuration.
 3. Save the files and unzip them into `TeamCode/src/main/java/org/firstinspires/ftc/teamcode`. You need version 12.0 of FIRST's robot SDK.
 
