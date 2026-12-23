@@ -53,6 +53,7 @@ Rules checked against: section 9 at Team Update 06, section 10 at Team Update 14
 - The simulator starts with goBILDA's mecanum StarterBot. Each number on the **Robot** screen says where it came from: measured by Team 38063, published by goBILDA, or an estimate. Your own numbers go on top
 - Ball weights are the ones AndyMark lists for the official balls. A hive now takes 4.5 seconds to tip, from two teams' timings, where it used to take 1
 - The example autos move to where the robot's own launcher scores from, and work with an intake on any side
+- The dotted arc no longer turns green for shots from the side that clip the rim of the cell. It was right about all 98 spots tried around the hive, with both robots
 - With the StarterBot, "Intake and shoot" tipped the hive twice and parked in 92 of 100 runs with random errors. The other 8 tipped it once and still parked
 
 **Stage 5: Path editor**
@@ -118,6 +119,7 @@ Rules checked against: section 9 at Team Update 06, section 10 at Team Update 14
 | `npm run dev` | Runs the simulator and prints its address |
 | `npm test` | Runs all tests, including the manual checks, example matches and exported Java. Needs Java 8 or newer and an Android SDK for the Java part |
 | `npm run matches` | Plays 100 automatic matches and prints the averages |
+| `git push` to `main` | GitHub runs every test, then publishes the website. **Play 100 matches** on the Actions tab plays the automatic matches there |
 | `npm run sdk` | Downloads the two parts of FIRST's SDK that the Java test needs, about 3 MB, into `.cache` |
 | `npm run build` | Checks types and makes a finished copy in `dist` |
 
