@@ -1,0 +1,16 @@
+# Plays 100 automatic matches and prints the averages. Start it by hand from the Actions tab.
+name: Play 100 matches
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  play:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run matches -- 100 4
