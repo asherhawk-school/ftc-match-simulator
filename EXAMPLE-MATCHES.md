@@ -131,7 +131,7 @@ After the first tip a cell starts empty, so the next tip takes 8 pollen.
 
 ## 8. A nectar in a flower too early
 
-The simulator does not call fouls until stage 4, so the referee's calls are written in.
+The referee's calls are written in, so this checks the points and not the foul detection. Match mode calls both of these fouls by itself.
 
 | When | What happens |
 |---|---|
