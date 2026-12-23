@@ -104,6 +104,8 @@ export interface Season {
     /** Settings that would break a rule or could not work on this field. */
     limits: readonly { key: RobotKey; min?: number; max?: number; warning: string }[];
     exampleStart: Record<Alliance, RobotPose>;
+    /** Where the alliance's other robot starts. */
+    partnerStart: Record<Alliance, RobotPose>;
   };
   elements: readonly FieldElement[];
   landmarks: readonly Landmark[];

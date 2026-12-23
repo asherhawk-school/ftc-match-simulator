@@ -2,7 +2,7 @@
 import type { Ball, Balls } from '../physics/balls';
 import type { DriveWorld } from '../physics/world';
 import type { MechanismRules } from '../robot/mechanisms';
-import { ALLIANCES, BALL, FIELD, FLOWER, flowerCenter, FLOWERS, HIVE_LOCAL, HIVE_START, hiveTilt, loadingZone, ROBOT, side } from './biobuzz';
+import { ALLIANCES, BALL, FIELD, FLOWER, flowerCenter, FLOWERS, HIVE_LOCAL, HIVE_START, hiveTilt, loadingZone, MATCH, ROBOT, side } from './biobuzz';
 import {
   inCell, inGarden, isParked, raisedOpening, readFlowers, tipPoint, toHive, withinOpening, type Footprint, type HiveEnd,
 } from './biobuzz.referee';
@@ -48,6 +48,10 @@ export class BiobuzzGame {
   /** How long each ball has been off the field. */
   private readonly lost = new Map<Ball, number>();
   private tipLoad = 0;
+  /** Nectar each drive team has put on the field. */
+  readonly entered: Record<Alliance, number> = { red: 0, blue: 0 };
+  /** Nectar that left the field and went back to its drive team. */
+  readonly returned: Record<Alliance, number> = { red: 0, blue: 0 };
 
   constructor(private readonly world: DriveWorld, private settings: GameSettings) {
     this.balls = world.balls;
@@ -67,6 +71,12 @@ export class BiobuzzGame {
 
   /** Sets up a new match with one robot on the field, and returns the balls it starts with. */
   reset(alliance: Alliance): Ball[] {
+    return this.setUp([alliance])[0]!;
+  }
+
+  /** Sets up a new match with these robots, and returns the balls each one starts with. */
+  setUp(robots: readonly Alliance[]): Ball[][] {
+    this.entered.red = this.entered.blue = this.returned.red = this.returned.blue = 0;
     this.inside.clear();
     this.lost.clear();
     for (const a of ALLIANCES) {
@@ -78,7 +88,10 @@ export class BiobuzzGame {
       else if (ball.id.startsWith('flower-')) this.balls.put(ball, offCenter(ball.start));
       else this.balls.put(ball, ball.start);
     }
-    const mine = this.startingPollen(alliance).slice(0, ROBOT.maxBallsHeld);
+    const each = ROBOT.maxBallsHeld;
+    const count = { red: 0, blue: 0 };
+    const loaded = robots.map((a) => this.startingPollen(a).slice(each * count[a], each * ++count[a]));
+    const mine = loaded.flat();
     // G304: robots that do not show up have their pollen placed in the loading zone, against the wall.
     for (const a of ALLIANCES) {
       const zone = loadingZone(a);
@@ -87,7 +100,7 @@ export class BiobuzzGame {
         this.balls.put(ball, [side(a) * (FIELD.insideHalf - r - 0.02), zone.y0 + r + i * (2 * r + 0.02), r]);
       });
     }
-    return mine;
+    return loaded;
   }
 
   /** Call after every physics step. */
@@ -99,6 +112,13 @@ export class BiobuzzGame {
   /** Every ball and hive has stopped moving, so the referees can count. */
   get settled(): boolean {
     return !this.lost.size && ALLIANCES.every((a) => this.hives[a].tipping === null) && this.balls.all.every((b) => b.state !== 'free' || b.resting);
+  }
+
+  /** G426: nectar this drive team may put on the field right now without a foul. */
+  allowedNectar(alliance: Alliance, secondsLeft: number): number {
+    const left = this.waiting(alliance).length;
+    if (secondsLeft <= MATCH.finalSeconds) return left;
+    return Math.max(0, Math.min(left, this.hives[alliance].tips + this.returned[alliance] - this.entered[alliance]));
   }
 
   /** Nectar the drive team still has. */
@@ -117,6 +137,7 @@ export class BiobuzzGame {
         const at: Vec3 = [side(alliance) * (FIELD.insideHalf - x), (zone.y0 + zone.y1) / 2 + across * (2 * r + 0.3), r + 0.05];
         if (!this.balls.isClear(at, r + 0.1) || robots.some((robot) => nearRobot(at, r, robot))) continue;
         this.balls.put(ball, at);
+        this.entered[alliance] += 1;
         return null;
       }
     }
@@ -207,20 +228,21 @@ export class BiobuzzGame {
       const tray = this.balls.all.filter((b) => b.id.startsWith(`tray-${ball.kind.slice('nectar-'.length)}/`));
       const spot = tray.find((t) => !this.balls.all.some((b) => b.state === 'waiting' && b.position === t.start)) ?? tray[0]!;
       this.balls.take(ball, 'waiting', spot.start);
+      this.returned[ball.kind === 'nectar-red' ? 'red' : 'blue'] += 1;
     } else this.balls.put(ball, this.nearestSpot(ball));
   }
 
   private nearestSpot({ position: [x, y], radius: r }: Ball): Vec3 {
     const limit = FIELD.insideHalf - r - 0.1;
     const clamp = (v: number) => Math.max(-limit, Math.min(limit, v));
-    const robot = this.world.footprint;
+    const robots = this.world.robots.map((r) => r.footprint);
     for (let i = 0; i < 100; i++) {
       // Try the closest point, then farther along the wall on both sides, then a row further in.
       const along = Math.ceil((i % 20) / 2) * (i % 2 ? 1 : -1) * (2 * r + 0.1);
       const inward = 1 - (Math.floor(i / 20) * (2 * r + 0.1)) / limit;
       const alongX = Math.abs(x) < Math.abs(y);
       const at: Vec3 = [clamp(x + (alongX ? along : 0)) * (alongX ? 1 : inward), clamp(y + (alongX ? 0 : along)) * (alongX ? inward : 1), r + 0.05];
-      if (this.balls.isClear(at, r) && !openingNear(at, 5) && !nearRobot(at, r, { ...robot, alliance: 'red' })) return at;
+      if (this.balls.isClear(at, r) && !openingNear(at, 5) && !robots.some((robot) => nearRobot(at, r, robot))) return at;
     }
     return [0, 0, r];
   }
@@ -255,7 +277,7 @@ function openingNear([x, y]: Vec3, reach: number): Vec3 | null {
 }
 
 /** Close enough to a robot that a ball would touch it. Counts the corners as a little bigger than they are. */
-function nearRobot([x, y]: Vec3, radius: number, { pose, size }: RobotOnField): boolean {
+function nearRobot([x, y]: Vec3, radius: number, { pose, size }: Omit<RobotOnField, 'alliance'>): boolean {
   const h = (pose.headingDegrees * Math.PI) / 180;
   const forward = Math.abs((x - pose.x) * Math.cos(h) + (y - pose.y) * Math.sin(h));
   const left = Math.abs((y - pose.y) * Math.cos(h) - (x - pose.x) * Math.sin(h));

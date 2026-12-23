@@ -9,12 +9,12 @@ export interface DriverInput extends DriveCommand, MechanismInput {
 }
 export const NO_INPUT: DriverInput = { forward: 0, strafe: 0, turn: 0, slow: false, intake: false, launch: false };
 
-/** Things that happen once per press. */
+/** Things that happen once per press. `person` is 0 for the first driver and 1 for the second. */
 export interface DriverActions {
   reset(): void;
-  switchMode(): void;
-  place(kind: PlaceKind): void;
-  enterNectar(): void;
+  switchMode(person: number): void;
+  place(kind: PlaceKind, person: number): void;
+  enterNectar(person: number): void;
 }
 
 /** The parts of a browser gamepad that are used, so tests can make one. */
@@ -28,21 +28,22 @@ export interface PadLike {
 
 // The standard browser layout, which matches the usual FTC controllers.
 const PAD = { strafe: 0, forward: 1, turn: 2, slowLeft: 4, slowRight: 5, intake: 6, launch: 7 } as const;
-const PAD_PRESSES: readonly [number, (actions: DriverActions, controls: Controls) => void][] = [
-  [0, (a) => a.place('pollen')], // A
-  [1, (a) => a.place('nectar')], // B
-  [2, (_, c) => c.toggleIntake()], // X
-  [3, (a) => a.enterNectar()], // Y
-  [8, (a) => a.switchMode()], // Back
+type Press = (actions: DriverActions, controls: Controls, person: number) => void;
+const PAD_PRESSES: readonly [number, Press][] = [
+  [0, (a, _, p) => a.place('pollen', p)], // A
+  [1, (a, _, p) => a.place('nectar', p)], // B
+  [2, (_, c, p) => c.toggleIntake(p)], // X
+  [3, (a, _, p) => a.enterNectar(p)], // Y
+  [8, (a, _, p) => a.switchMode(p)], // Back
   [9, (a) => a.reset()], // Start
 ];
-const KEY_PRESSES: Record<string, (actions: DriverActions, controls: Controls) => void> = {
+const KEY_PRESSES: Record<string, Press> = {
   KeyR: (a) => a.reset(),
-  KeyF: (a) => a.switchMode(),
-  KeyI: (_, c) => c.toggleIntake(),
-  KeyO: (a) => a.place('pollen'),
-  KeyP: (a) => a.place('nectar'),
-  KeyN: (a) => a.enterNectar(),
+  KeyF: (a, _, p) => a.switchMode(p),
+  KeyI: (_, c, p) => c.toggleIntake(p),
+  KeyO: (a, _, p) => a.place('pollen', p),
+  KeyP: (a, _, p) => a.place('nectar', p),
+  KeyN: (a, _, p) => a.enterNectar(p),
 };
 const LAUNCH_KEY = 'Space';
 
@@ -88,8 +89,10 @@ export function readKeys(held: ReadonlySet<string>): DriverInput {
 export class Controls {
   private readonly held = new Set<string>();
   private readonly pressedBefore = new Map<number, readonly boolean[]>();
-  /** Switched on until it is switched off. */
-  intakeOn = false;
+  /** For each person, switched on until it is switched off. */
+  private readonly intakes = [false, false];
+  /** Two people drive two robots. See `personOf`. */
+  twoPeople = false;
   /** Name of a connected gamepad, or null. */
   padName: string | null = null;
   /** The browser does not know this gamepad's layout, so its sticks may be mixed up. */
@@ -105,19 +108,47 @@ export class Controls {
     target.addEventListener('blur', this.release);
   }
 
-  toggleIntake(): void {
-    this.intakeOn = !this.intakeOn;
+  get intakeOn(): boolean {
+    return this.intakes[0]!;
   }
+
+  toggleIntake(person = 0): void {
+    this.intakes[person] = !this.intakes[person];
+  }
+
+  /**
+   * With two people and one controller, the first person has the controller and
+   * the second the keyboard. With two controllers, each person has one and the
+   * keyboard belongs to the first.
+   */
+  private get keyboardPerson(): number {
+    return this.twoPeople && this.connected === 1 ? 1 : 0;
+  }
+
+  /** How many controllers are connected. */
+  connected = 0;
 
   /** Call once per frame. */
   read(): DriverInput {
-    const input = readKeys(this.held);
+    return this.readAll()[0]!;
+  }
+
+  /** One entry per person. Call once per frame, instead of `read`. */
+  readAll(): readonly DriverInput[] {
+    const inputs: [DriverInput, DriverInput] = [{ ...NO_INPUT }, { ...NO_INPUT }];
     this.padName = null;
     this.padIsUnusual = false;
-    this.pads().forEach((pad, index) => {
+    const pads = this.pads();
+    this.connected = pads.filter((pad) => pad?.connected).length;
+    inputs[this.keyboardPerson] = readKeys(this.held);
+    let order = 0;
+    pads.forEach((pad, index) => {
       if (!pad?.connected) return;
       this.padName = pad.id;
       this.padIsUnusual = pad.mapping !== 'standard';
+      const person = this.twoPeople ? Math.min(order, 1) : 0;
+      order += 1;
+      const input = inputs[person]!;
       const more = readPad(pad);
       input.forward = clamp(input.forward + more.forward);
       input.strafe = clamp(input.strafe + more.strafe);
@@ -127,11 +158,11 @@ export class Controls {
       input.intake ||= more.intake;
       const now = PAD_PRESSES.map(([button]) => Boolean(pad.buttons[button]?.pressed));
       const before = this.pressedBefore.get(index) ?? now;
-      PAD_PRESSES.forEach(([, act], i) => { if (now[i] && !before[i]) act(this.actions, this); });
+      PAD_PRESSES.forEach(([, act], i) => { if (now[i] && !before[i]) act(this.actions, this, person); });
       this.pressedBefore.set(index, now);
     });
-    input.intake ||= this.intakeOn;
-    return input;
+    inputs.forEach((input, person) => { input.intake ||= this.intakes[person]!; });
+    return this.twoPeople ? inputs : [inputs[0]];
   }
 
   dispose(): void {
@@ -146,7 +177,7 @@ export class Controls {
     // Space presses a button that was reached with the Tab key.
     if (event.code === LAUNCH_KEY && tagOf(event.target) === 'BUTTON') return;
     if (event.code in KEYS || event.code === LAUNCH_KEY) event.preventDefault(); // Keeps panels from scrolling.
-    if (!event.repeat) KEY_PRESSES[event.code]?.(this.actions, this);
+    if (!event.repeat) KEY_PRESSES[event.code]?.(this.actions, this, this.keyboardPerson);
     this.held.add(event.code);
   };
   private readonly onKeyUp = (event: KeyboardEvent): void => {

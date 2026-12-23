@@ -1,17 +1,16 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
-import { wheelPowers, type DriveCommand, type Wheels } from '../drive/mecanum';
-import { AT_REST, FULL_BATTERY, STEP, stepDrive, type Battery, type DriveConstants, type DriveStep, type Motion } from '../drive/model';
+import type { DriveCommand, Wheels } from '../drive/mecanum';
+import { STEP, type Battery, type DriveConstants, type DriveStep, type Motion } from '../drive/model';
 import type { FieldElement, RobotPose, Season, Vec3 } from '../season/types';
 import { Balls, PLASTIC_FRICTION, type BallSettings } from './balls';
+import { Chassis, SIDE_FRICTION, type RobotBody } from './chassis';
 import { solidForBalls, solidForRobots, type Piece } from './solids';
-import { GROUPS, KILOGRAMS, METERS } from './units';
+import { GROUPS, METERS } from './units';
 
 const GRAVITY = 9.81;
 /** Walls are thicker than they look so robots cannot be pushed through them. Balls can fly over the real ones. */
 const WALL_DEPTH = 12;
-/** Robots faster than this get a check that they did not jump past something in one step. Inches per second. */
-const FAST = 40;
 /**
  * Meters. Rapier's tolerances expect things about 1 m across. Without this, balls
  * stop in mid-air next to rings they should fall through.
@@ -22,38 +21,24 @@ const VENUE = 600;
 const FLOOR_DEPTH = 12;
 /** GUESS. Foam tiles grip balls more than plastic does. */
 const FLOOR_FRICTION = 0.8;
-/** Guess. How much the robot's sides drag along what it hits. */
-const SIDE_FRICTION = 0.25;
-
-export interface RobotBody {
-  length: number;
-  width: number;
-  height: number;
-  /** Pounds. */
-  weight: number;
-}
-
+const NO_DRIVE: DriveCommand = { forward: 0, strafe: 0, turn: 0 };
 let ready: Promise<void> | null = null;
 /** Rapier has to load once before a world can be made. */
 export function loadPhysics(): Promise<void> {
   return (ready ??= RAPIER.init());
 }
 
-/** One robot and every ball on the field. The robot slides on the floor and bumps into everything solid. */
+/** Every robot and ball on the field, and everything they bump into. */
 export class DriveWorld {
-  battery: Battery = FULL_BATTERY;
-  last: DriveStep = { motion: AT_REST, battery: FULL_BATTERY, slipping: [false, false, false, false], wheelSpeeds: [0, 0, 0, 0] };
-  powers: Wheels = [0, 0, 0, 0];
   readonly balls: Balls;
+  /** The first one is always there. Matches add more. */
+  readonly robots: Chassis[] = [];
   private readonly world = new RAPIER.World({ x: 0, y: 0, z: -GRAVITY });
   /** Elements that turn, by id. */
   private readonly moving = new Map<string, { body: RAPIER.RigidBody; axis: 'x' | 'z' }>();
-  private readonly robot: RAPIER.RigidBody;
-  private collider: RAPIER.Collider | null = null;
-  private size = { length: 0, width: 0 };
 
   /** `field` is the built 3D field, so everything hits exactly what is drawn. */
-  constructor(season: Season, field: THREE.Object3D, private constants: DriveConstants, body: RobotBody & BallSettings, start: RobotPose) {
+  constructor(season: Season, field: THREE.Object3D, constants: DriveConstants, body: RobotBody & BallSettings, start: RobotPose) {
     this.world.timestep = STEP;
     this.world.integrationParameters.lengthUnit = BALL_SIZE;
     this.addWalls(season);
@@ -63,100 +48,53 @@ export class DriveWorld {
       const element = season.elements.find((e) => e.id === id)!;
       return new THREE.Vector3(...position).applyMatrix4(placement(element)).toArray();
     });
-    this.robot = this.world.createRigidBody(
-      RAPIER.RigidBodyDesc.dynamic()
-        .enabledTranslations(true, true, false)
-        .enabledRotations(false, false, true)
-        .setCanSleep(false),
-    );
-    this.setBody(body);
-    this.setPose(start);
+    this.addRobot(constants, body, start);
   }
 
-  get pose(): RobotPose {
-    const { x, y } = this.robot.translation();
-    return { x: x / METERS, y: y / METERS, headingDegrees: THREE.MathUtils.radToDeg(this.heading) };
+  addRobot(constants: DriveConstants, body: RobotBody, start: RobotPose): Chassis {
+    const robot = new Chassis(this.world, constants, body, start);
+    this.robots.push(robot);
+    return robot;
   }
 
-  /** Radians, counterclockwise from +x. */
-  get heading(): number {
-    const { z, w } = this.robot.rotation();
-    return 2 * Math.atan2(z, w);
+  removeRobot(robot: Chassis): void {
+    const i = this.robots.indexOf(robot);
+    if (i < 1) throw new Error('Only added robots can be removed');
+    this.robots.splice(i, 1);
+    robot.remove();
   }
 
-  /** Where the robot is and how much floor it covers. */
-  get footprint(): { pose: RobotPose; size: { length: number; width: number } } {
-    return { pose: this.pose, size: this.size };
+  // The first robot, for when there is only one.
+  get pose(): RobotPose { return this.robots[0]!.pose; }
+  get heading(): number { return this.robots[0]!.heading; }
+  get footprint() { return this.robots[0]!.footprint; }
+  get velocity(): readonly [number, number] { return this.robots[0]!.velocity; }
+  get motion(): Motion { return this.robots[0]!.motion; }
+  get battery(): Battery { return this.robots[0]!.battery; }
+  get last(): DriveStep { return this.robots[0]!.last; }
+  get powers(): Wheels { return this.robots[0]!.powers; }
+  setConstants(constants: DriveConstants): void { this.robots[0]!.setConstants(constants); }
+  setBody(body: RobotBody): void { this.robots[0]!.setBody(body); }
+  setPose(pose: RobotPose): void { this.robots[0]!.setPose(pose); }
+  rechargeBattery(charge?: number): void { this.robots[0]!.rechargeBattery(charge); }
+
+  /** Moves time forward by one step of STEP seconds. Robots without a command stand still. */
+  step(...commands: readonly DriveCommand[]): void {
+    this.robots.forEach((robot, i) => robot.drive(commands[i] ?? NO_DRIVE, STEP));
+    this.finishStep();
   }
 
-  /** The robot's speed across the field, in inches per second. */
-  get velocity(): readonly [number, number] {
-    const v = this.robot.linvel();
-    return [v.x / METERS, v.y / METERS];
+  /** The same, with wheel powers instead of driver commands. */
+  stepPowers(powers: readonly Wheels[]): void {
+    this.robots.forEach((robot, i) => robot.drivePowers(powers[i] ?? [0, 0, 0, 0], STEP));
+    this.finishStep();
   }
 
-  /** Speeds as the robot sees them, in inches and radians per second. */
-  get motion(): Motion {
-    const v = this.robot.linvel();
-    const cos = Math.cos(this.heading);
-    const sin = Math.sin(this.heading);
-    return {
-      forward: (v.x * cos + v.y * sin) / METERS,
-      strafe: (v.x * sin - v.y * cos) / METERS,
-      turn: -this.robot.angvel().z,
-    };
-  }
-
-  setConstants(constants: DriveConstants): void {
-    this.constants = constants;
-  }
-
-  setBody({ length, width, height, weight }: RobotBody): void {
-    if (this.collider) this.world.removeCollider(this.collider, false);
-    this.size = { length, width };
-    const mass = weight * KILOGRAMS;
-    const [l, w, h] = [length * METERS, width * METERS, height * METERS];
-    const lift = 0.1 * METERS;
-    this.collider = this.world.createCollider(
-      RAPIER.ColliderDesc.cuboid(l / 2, w / 2, (h - lift) / 2)
-        .setTranslation(0, 0, (h + lift) / 2)
-        .setFriction(SIDE_FRICTION)
-        .setRestitution(0.1)
-        .setCollisionGroups(GROUPS.robot)
-        .setMassProperties(mass, { x: 0, y: 0, z: 0 }, {
-          x: (mass * (w * w + h * h)) / 12, y: (mass * (l * l + h * h)) / 12, z: (mass * (l * l + w * w)) / 12,
-        }, { x: 0, y: 0, z: 0, w: 1 }),
-      this.robot,
-    );
-  }
-
-  /** Puts the robot down at rest. */
-  setPose({ x, y, headingDegrees }: RobotPose): void {
-    const half = THREE.MathUtils.degToRad(headingDegrees) / 2;
-    this.robot.setTranslation({ x: x * METERS, y: y * METERS, z: 0 }, true);
-    this.robot.setRotation({ x: 0, y: 0, z: Math.sin(half), w: Math.cos(half) }, true);
-    this.robot.setLinvel({ x: 0, y: 0, z: 0 }, true);
-    this.robot.setAngvel({ x: 0, y: 0, z: 0 }, true);
-  }
-
-  rechargeBattery(): void {
-    this.battery = FULL_BATTERY;
-  }
-
-  /** Moves time forward by one step of STEP seconds. */
-  step(command: DriveCommand): void {
-    this.powers = wheelPowers(command);
-    this.last = stepDrive(this.constants, this.motion, this.battery, this.powers);
-    this.battery = this.last.battery;
-    const { forward, strafe, turn } = this.last.motion;
-    const cos = Math.cos(this.heading);
-    const sin = Math.sin(this.heading);
-    this.robot.setLinvel({ x: (forward * cos + strafe * sin) * METERS, y: (forward * sin - strafe * cos) * METERS, z: 0 }, true);
-    this.robot.setAngvel({ x: 0, y: 0, z: -turn }, true);
-    this.robot.enableCcd(Math.hypot(forward, strafe) > FAST);
+  private finishStep(): void {
     this.balls.beforeStep(STEP);
     this.world.step(); // Rapier moves everything and stops it at anything solid.
     this.balls.afterStep();
+    for (const robot of this.robots) robot.afterStep();
   }
 
   /** Swings a moving element during the next step. Balls in it are carried along. */

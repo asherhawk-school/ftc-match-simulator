@@ -76,6 +76,12 @@ export function restingVolts(charge: number): number {
   return BATTERY.emptyVolts + (BATTERY.fullVolts - BATTERY.emptyVolts) * Math.max(0, charge);
 }
 
+/** The least power that moves the robot from a standstill on a full battery, for each way it can move. */
+export function startPower(c: DriveConstants): Motion {
+  const roll = c.rollDrag / c.stallAccel;
+  return { forward: roll, strafe: c.strafeDrag / (c.stallAccel * c.strafeRatio), turn: roll };
+}
+
 const isOff = (power: number) => Math.abs(power) < 1e-3;
 
 export function stepDrive(c: DriveConstants, motion: Motion, battery: Battery, powers: Wheels, dt = STEP): DriveStep {

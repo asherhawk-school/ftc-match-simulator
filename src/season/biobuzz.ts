@@ -187,6 +187,32 @@ export const ROBOT = {
 } as const;
 
 /**
+ * GUESSES about how a referee would judge something the manual leaves to them.
+ * M 10.6: rules are "called as perceived by a REFEREE".
+ */
+export const JUDGEMENT = {
+  /** G417.A: hitting the hive frame this hard counts as "ramming at high-speed", in inches per second. */
+  ramSpeed: 35,
+  /** G417.B: this many softer hits... */
+  bumps: 3,
+  /** ...within this many seconds count as ramming it "multiple times in a short time period". */
+  bumpSeconds: 5,
+  /** Hits softer than this are not worth a warning. */
+  bumpSpeed: 12,
+  /** G421: a robot that tries to move but stays slower than this, in inches per second, is held in place. */
+  heldSpeed: 6,
+  /** G421: how hard it has to be trying, as a share of full power. */
+  tryingPower: 0.3,
+} as const;
+
+/** G421. */
+export const PIN = {
+  seconds: 3,
+  /** The count ends once the robots are this far apart, or one has moved this far, for more than `seconds`. */
+  apart: 24,
+} as const;
+
+/**
  * GUESSES. Not published anywhere, and not measured. The Robot screen can replace
  * them. See QUESTIONS.md, question 3.
  */
@@ -252,6 +278,24 @@ export function loadingZone(a: Alliance): Bounds {
 export function garden(a: Alliance): Bounds {
   const { alongOuter, alongInner, wallSide, fieldSide } = TAPE.garden;
   return bounds(side(a) * alongOuter, side(a) * alongInner, side(a) * wallSide, side(a) * fieldSide);
+}
+
+/** Everything a robot this tall has to steer around, as boxes on the floor. The space under the hives is open. */
+export function obstacles(robotHeight: number): Bounds[] {
+  const foot = FRAME.width / 2;
+  // The legs lean inward, so a taller robot meets them further in.
+  const lean = (foot - HIVE.centerToCenter / 2) / FRAME.pivotHeight;
+  const inner = foot - FRAME.barSize - lean * robotHeight;
+  const deep = FRAME.depth / 2;
+  return [
+    bounds(-foot, -inner, -deep, deep),
+    bounds(inner, foot, -deep, deep),
+    ...FLOWERS.map(({ turns }) => {
+      const [x, y] = flowerCenter(turns);
+      const r = FLOWER.halfWidth;
+      return bounds(x - r, x + r, y - r, y + r);
+    }),
+  ];
 }
 
 function floor(): FieldElement {
@@ -719,6 +763,11 @@ export const biobuzz: Season = {
     exampleStart: {
       red: { x: -(FIELD.insideHalf - ROBOT.startSize[0] / 2), y: 0, headingDegrees: 0 },
       blue: { x: FIELD.insideHalf - ROBOT.startSize[0] / 2, y: 0, headingDegrees: 180 },
+    },
+    // Also legal under G304. Against the audience wall for red and the far wall for blue, clear of the garden and flower.
+    partnerStart: {
+      red: { x: -32, y: -(FIELD.insideHalf - ROBOT.startSize[1] / 2), headingDegrees: 90 },
+      blue: { x: 32, y: FIELD.insideHalf - ROBOT.startSize[1] / 2, headingDegrees: 270 },
     },
   },
   elements: [

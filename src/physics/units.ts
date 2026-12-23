@@ -13,7 +13,7 @@ const FOR_ROBOTS = 4;
 const FOR_BALLS = 8;
 const group = (is: number, hits: number) => (is << 16) | hits;
 export const GROUPS = {
-  robot: group(ROBOT, BALL | FOR_ROBOTS),
+  robot: group(ROBOT, ROBOT | BALL | FOR_ROBOTS),
   ball: group(BALL, BALL | ROBOT | FOR_BALLS),
   /** A ball that just left a robot, until it is clear of it. */
   leavingBall: group(BALL, BALL | FOR_BALLS),

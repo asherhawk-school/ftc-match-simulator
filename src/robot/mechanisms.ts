@@ -41,10 +41,15 @@ export class Mechanisms {
   private launchWait = 0;
   private placeWait = 0;
 
-  constructor(private readonly balls: Balls, private readonly rules: MechanismRules, private values: Readonly<RobotValues>, private readonly random: () => number) {}
+  constructor(private readonly balls: Balls, private readonly rules: MechanismRules, private values: Readonly<RobotValues>, private random: () => number) {}
 
   setValues(values: Readonly<RobotValues>): void {
     this.values = values;
+  }
+
+  /** Starts the random numbers over, so a run can be repeated. */
+  reseed(seed: number): void {
+    this.random = seededRandom(seed);
   }
 
   /** Empties the robot and loads these balls. */
@@ -173,7 +178,7 @@ function toField({ x, y, headingDegrees }: RobotPose, forward: number, left: num
 }
 
 /** Random number with a bell curve around 0. About two thirds fall between -1 and 1. */
-function bell(random: () => number): number {
+export function bell(random: () => number): number {
   return Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(2 * Math.PI * random());
 }
 

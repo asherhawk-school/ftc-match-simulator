@@ -2,7 +2,7 @@
  * Turns what happened in a match into points. M 10.5 and table 10-2.
  * It knows nothing about positions: biobuzz.referee.ts decides what counts.
  */
-import { ALLIANCES, POINTS } from './biobuzz';
+import { ALLIANCES, POINTS, RANKING } from './biobuzz';
 import type { Alliance, BallKind } from './types';
 
 export interface AllianceRecord {
@@ -89,4 +89,27 @@ export function scoreMatch(record: MatchRecord): Record<Alliance, AllianceScore>
     return { lines, total: lines.reduce((sum, l) => sum + l.points, 0) };
   };
   return Object.fromEntries(ALLIANCES.map((a) => [a, score(a)])) as Record<Alliance, AllianceScore>;
+}
+
+export interface RankingPoints {
+  lines: readonly { name: string; points: number; detail: string }[];
+  total: number;
+}
+
+/** Tables 10-2 and 10-3, for every event except FIRST Championship and Premier Events. */
+export function rankingPoints(record: MatchRecord, score: Record<Alliance, AllianceScore>): Record<Alliance, RankingPoints> {
+  const forAlliance = (a: Alliance): RankingPoints => {
+    const difference = score[a].total - score[a === 'red' ? 'blue' : 'red'].total;
+    const leaveAndPark = score[a].lines.filter((l) => l.id === 'leave' || l.id === 'parkAuto' || l.id === 'parkEnd').reduce((sum, l) => sum + l.points, 0);
+    const { tips } = record[a];
+    const { swarm, pollinator1, pollinator2 } = RANKING;
+    const lines = [
+      { name: difference > 0 ? 'Win' : difference === 0 ? 'Tie' : 'Loss', points: difference > 0 ? RANKING.win : difference === 0 ? RANKING.tie : 0, detail: '' },
+      { name: 'Swarm', points: leaveAndPark >= swarm.leaveAndParkPoints ? swarm.rankingPoints : 0, detail: `${leaveAndPark} of ${swarm.leaveAndParkPoints} leave and park points` },
+      { name: 'Pollinator 1', points: tips >= pollinator1.tips ? pollinator1.rankingPoints : 0, detail: `${tips} of ${pollinator1.tips} tips` },
+      { name: 'Pollinator 2', points: tips >= pollinator2.tips ? pollinator2.rankingPoints : 0, detail: `${tips} of ${pollinator2.tips} tips` },
+    ];
+    return { lines, total: lines.reduce((sum, l) => sum + l.points, 0) };
+  };
+  return { red: forAlliance('red'), blue: forAlliance('blue') };
 }

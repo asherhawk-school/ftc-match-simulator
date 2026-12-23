@@ -90,6 +90,19 @@ export class RobotMesh {
     this.wheels.forEach((wheel, i) => { wheel.rotation.y = (wheel.rotation.y + (speeds[i]! * seconds) / this.wheelRadius) % (2 * Math.PI); });
   }
 
+  /** Makes the whole robot see-through. */
+  fade(opacity: number): void {
+    this.group.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      o.castShadow = o.receiveShadow = false;
+      o.raycast = () => {};
+      const m = o.material as THREE.Material;
+      m.transparent = true;
+      m.opacity = opacity;
+      m.depthWrite = false;
+    });
+  }
+
   dispose(): void {
     this.group.removeFromParent();
     disposeGroup(this.group);

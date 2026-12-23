@@ -2,8 +2,9 @@
  * Decides what counts from where things are. Pure geometry, in inches, with the
  * rule behind each answer. biobuzz.scoring.ts turns the answers into points.
  */
-import { FLOWER, flowerCenter, FLOWERS, FIELD, FRAME, garden, HIVE, HIVE_LOCAL, HIVE_TIP_LOADS, hiveTilt, loadingZone, side, type Bounds } from './biobuzz';
-import type { Alliance, BallKind, RobotPose, Vec2, Vec3 } from './types';
+import { FLOWER, flowerCenter, FLOWERS, FIELD, FRAME, garden, HIVE, HIVE_LOCAL, HIVE_TIP_LOADS, hiveTilt, loadingZone, side } from './biobuzz';
+import { boxCorners, corners, gap, type Size } from '../drive/shapes';
+import type { Alliance, BallKind, RobotPose, Vec3 } from './types';
 
 export interface SeenBall {
   kind: BallKind;
@@ -108,20 +109,7 @@ export function tipPoint(pollen: number, nectar: number): TipPoint {
   };
 }
 
-export interface Footprint {
-  length: number;
-  width: number;
-}
-
-function corners({ x, y, headingDegrees }: RobotPose, { length, width }: Footprint): Vec2[] {
-  const cos = Math.cos(rad(headingDegrees));
-  const sin = Math.sin(rad(headingDegrees));
-  return [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([f, l]) => {
-    const forward = (f! * length) / 2;
-    const left = (l! * width) / 2;
-    return [x + forward * cos - left * sin, y + forward * sin + left * cos];
-  });
-}
+export type Footprint = Size;
 
 /** M 10.5.4, LEAVE. */
 export function touchesWall(pose: RobotPose, size: Footprint): boolean {
@@ -130,18 +118,5 @@ export function touchesWall(pose: RobotPose, size: Footprint): boolean {
 
 /** M 10.5.4, PARK, and figure 10-7: any part of the robot is over its own loading zone. */
 export function isParked(pose: RobotPose, size: Footprint, alliance: Alliance): boolean {
-  return overlaps(corners(pose, size), loadingZone(alliance));
-}
-
-/** Two flat shapes overlap unless some side of one has the whole other shape beyond it. */
-function overlaps(robot: readonly Vec2[], { x0, x1, y0, y1 }: Bounds): boolean {
-  const zone: Vec2[] = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
-  const [a, b, , d] = robot as [Vec2, Vec2, Vec2, Vec2];
-  const axes: Vec2[] = [[1, 0], [0, 1], [b[0] - a[0], b[1] - a[1]], [d[0] - a[0], d[1] - a[1]]];
-  return axes.every(([ax, ay]) => {
-    const spread = (shape: readonly Vec2[]) => shape.map(([x, y]) => x * ax + y * ay);
-    const r = spread(robot);
-    const z = spread(zone);
-    return Math.max(...r) > Math.min(...z) && Math.max(...z) > Math.min(...r);
-  });
+  return gap(corners(pose, size), boxCorners(loadingZone(alliance))) < 0;
 }
