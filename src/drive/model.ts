@@ -80,56 +80,72 @@ const isOff = (power: number) => Math.abs(power) < 1e-3;
 
 export function stepDrive(c: DriveConstants, motion: Motion, battery: Battery, powers: Wheels, dt = STEP): DriveStep {
   const h = dt / SUBSTEPS;
+  const [p0, p1, p2, p3] = powers;
+  const mostPush = c.gripAccel / c.stallAccel;
+  const each = c.stallAccel / 4;
+  const arm = c.turnRadius / c.spin;
+  const share = isOff(p0) && isOff(p1) && isOff(p2) && isOff(p3) ? c.coastDrag : 1;
   let { forward, strafe, turn } = motion;
   let { volts, charge } = battery;
-  const mostPush = c.gripAccel / c.stallAccel;
-  const allOff = powers.every(isOff);
-  const slipping: [boolean, boolean, boolean, boolean] = [false, false, false, false];
-  let ground: Wheels = [0, 0, 0, 0];
+  let ground = AT_REST;
 
+  // This loop runs about a thousand times per simulated second, so it makes no arrays.
   for (let i = 0; i < SUBSTEPS; i++) {
-    ground = toWheels({ forward, strafe: strafe * c.strafeRatio, turn: turn * c.turnRadius });
-    let amps = 0;
-    // Push of each wheel, as a share of its stall push.
-    const push = powers.map((power, w) => {
-      const speed = ground[w]! / c.freeSpeed;
-      const wanted = isOff(power) ? -c.brake * speed : (power * volts) / BATTERY.fullVolts - speed;
-      slipping[w] = Math.abs(wanted) > mostPush;
-      const held = Math.max(-mostPush, Math.min(mostPush, wanted));
-      if (!isOff(power)) amps += BATTERY.stallAmps * power * held;
-      return held;
-    }) as unknown as Wheels;
-    const [fl, bl, fr, br] = push;
-    const each = c.stallAccel / 4;
+    ground = { forward, strafe: strafe * c.strafeRatio, turn: turn * c.turnRadius };
+    const { forward: f, strafe: s, turn: t } = ground;
+    // The same signs as `toWheels`: front left, back left, front right, back right.
+    const fl = hold(wantedPush(c, p0, f + s + t, volts), mostPush);
+    const bl = hold(wantedPush(c, p1, f - s + t, volts), mostPush);
+    const fr = hold(wantedPush(c, p2, f - s - t, volts), mostPush);
+    const br = hold(wantedPush(c, p3, f + s - t, volts), mostPush);
 
     forward += h * each * (fl + bl + fr + br);
     strafe += h * each * c.strafeRatio * (fl - bl - fr + br);
-    turn += h * each * (fl + bl - fr - br) * (c.turnRadius / c.spin);
+    turn += h * each * arm * (fl + bl - fr - br);
 
     // Rolling drag can stop the robot but never push it backward.
-    const share = allOff ? c.coastDrag : 1;
     const speed = Math.hypot(forward, strafe);
     if (speed > 0) {
-      forward = towardZero(forward, h * share * c.rollDrag * Math.abs(forward / speed));
-      strafe = towardZero(strafe, h * share * c.strafeDrag * Math.abs(strafe / speed));
+      forward = towardZero(forward, (h * share * c.rollDrag * Math.abs(forward)) / speed);
+      strafe = towardZero(strafe, (h * share * c.strafeDrag * Math.abs(strafe)) / speed);
     }
-    turn = towardZero(turn, h * share * c.rollDrag * (c.turnRadius / c.spin));
+    turn = towardZero(turn, h * share * c.rollDrag * arm);
     // Losses that grow with speed. Dividing keeps large ones stable.
     strafe /= 1 + h * c.strafeLoss;
     turn /= 1 + h * c.turnLoss;
 
-    charge = Math.max(0, charge - (Math.max(0, amps) * h) / 3600 / BATTERY.ampHours);
-    volts = restingVolts(charge) - Math.max(0, amps) * BATTERY.ohms;
+    // A wheel at zero power uses no current, because its power is zero here.
+    const amps = Math.max(0, BATTERY.stallAmps * (p0 * fl + p1 * bl + p2 * fr + p3 * br));
+    charge = Math.max(0, charge - (amps * h) / 3600 / BATTERY.ampHours);
+    volts = restingVolts(charge) - amps * BATTERY.ohms;
   }
 
-  const wheelSpeeds = ground.map((v, w) => {
-    if (!slipping[w]) return v;
-    if (isOff(powers[w]!)) return 0;
+  const speeds = toWheels(ground);
+  const slipping = (w: 0 | 1 | 2 | 3) => Math.abs(wantedPush(c, powers[w], speeds[w], volts)) > mostPush;
+  const slips = [slipping(0), slipping(1), slipping(2), slipping(3)] as const;
+  const surface = (w: 0 | 1 | 2 | 3): number => {
+    if (!slips[w]) return speeds[w];
+    if (isOff(powers[w])) return 0;
     // The motor speeds up until its push is down to what the tire can hold.
-    const free = (powers[w]! * volts) / BATTERY.fullVolts;
-    return (free - Math.sign(free - v / c.freeSpeed) * mostPush) * c.freeSpeed;
-  }) as unknown as Wheels;
-  return { motion: { forward, strafe, turn }, battery: { volts, charge }, slipping, wheelSpeeds };
+    const free = (powers[w] * volts) / BATTERY.fullVolts;
+    return (free - Math.sign(free - speeds[w] / c.freeSpeed) * mostPush) * c.freeSpeed;
+  };
+  return {
+    motion: { forward, strafe, turn },
+    battery: { volts, charge },
+    slipping: slips,
+    wheelSpeeds: [surface(0), surface(1), surface(2), surface(3)],
+  };
+}
+
+/** What the motor would push with unlimited grip, as a share of its stall push. */
+function wantedPush(c: DriveConstants, power: number, groundSpeed: number, volts: number): number {
+  const speed = groundSpeed / c.freeSpeed;
+  return isOff(power) ? -c.brake * speed : (power * volts) / BATTERY.fullVolts - speed;
+}
+
+function hold(push: number, most: number): number {
+  return push > most ? most : push < -most ? -most : push;
 }
 
 function towardZero(value: number, amount: number): number {

@@ -49,26 +49,39 @@ export const ROBOT_FIELDS: readonly FieldInfo[] = [
 ];
 
 export interface RobotProfile {
-  values: RobotValues;
-  /** The values someone has entered. */
-  entered: ReadonlySet<RobotKey>;
+  /** Only the numbers someone has entered. */
+  entered: Readonly<Partial<RobotValues>>;
+  /** Every number, with placeholders where nothing has been entered. */
+  values: Readonly<RobotValues>;
+}
+
+export function profileFrom(entered: Partial<RobotValues>): RobotProfile {
+  const start = Object.fromEntries(ROBOT_FIELDS.map((f) => [f.key, f.placeholder])) as unknown as RobotValues;
+  // Placeholder speeds keep their usual proportions next to a measured one,
+  // so entering one real speed does not leave an impossible mix.
+  const scale = entered.topSpeed ? entered.topSpeed / start.topSpeed
+    : entered.strafeSpeed ? Math.max(1, entered.strafeSpeed / start.strafeSpeed) : 1;
+  const scaled = (key: RobotKey) => {
+    const { min, max } = fieldInfo(key);
+    return Math.max(min, Math.min(max, Math.round(start[key] * scale)));
+  };
+  const values = { ...start, topSpeed: scaled('topSpeed'), strafeSpeed: scaled('strafeSpeed'), turnSpeed: scaled('turnSpeed'), ...entered };
+  if (entered.topSpeed === undefined) values.topSpeed = Math.max(values.topSpeed, values.strafeSpeed);
+  if (entered.strafeSpeed === undefined) values.strafeSpeed = Math.min(values.topSpeed, values.strafeSpeed);
+  return { entered, values };
 }
 
 export function placeholderProfile(): RobotProfile {
-  return {
-    values: Object.fromEntries(ROBOT_FIELDS.map((f) => [f.key, f.placeholder])) as unknown as RobotValues,
-    entered: new Set(),
-  };
+  return profileFrom({});
 }
 
 export function withValue(profile: RobotProfile, key: RobotKey, value: number): RobotProfile {
-  return { values: { ...profile.values, [key]: value }, entered: new Set([...profile.entered, key]) };
+  return profileFrom({ ...profile.entered, [key]: value });
 }
 
 export function withPlaceholder(profile: RobotProfile, key: RobotKey): RobotProfile {
-  const entered = new Set(profile.entered);
-  entered.delete(key);
-  return { values: { ...profile.values, [key]: fieldInfo(key).placeholder }, entered };
+  const { [key]: _, ...rest } = profile.entered;
+  return profileFrom(rest);
 }
 
 export function fieldInfo(key: RobotKey): FieldInfo {
@@ -77,16 +90,16 @@ export function fieldInfo(key: RobotKey): FieldInfo {
 
 /** Driving numbers that are still placeholders. */
 export function stillPlaceholders(profile: RobotProfile): FieldInfo[] {
-  return ROBOT_FIELDS.filter((f) => f.kind === 'measure' && !profile.entered.has(f.key));
+  return ROBOT_FIELDS.filter((f) => f.kind === 'measure' && profile.entered[f.key] === undefined);
 }
 
 /** Why a number cannot be used, or null if it can. */
-export function problemWith(key: RobotKey, value: number, values: RobotValues): string | null {
+export function problemWith(key: RobotKey, value: number, { entered }: Pick<RobotProfile, 'entered'>): string | null {
   const { min, max, unit } = fieldInfo(key);
   if (!Number.isFinite(value)) return 'Enter a number.';
   if (value < min || value > max) return `Enter a number from ${min} to ${max} ${unit}.`;
-  if (key === 'strafeSpeed' && value > values.topSpeed) return `This cannot be faster than forward (${values.topSpeed} in/s).`;
-  if (key === 'topSpeed' && value < values.strafeSpeed) return `This cannot be slower than sideways (${values.strafeSpeed} in/s).`;
+  if (key === 'strafeSpeed' && value > (entered.topSpeed ?? Infinity)) return `Sideways cannot be faster than forward (${entered.topSpeed} in/s).`;
+  if (key === 'topSpeed' && value < (entered.strafeSpeed ?? 0)) return `Forward cannot be slower than sideways (${entered.strafeSpeed} in/s).`;
   return null;
 }
 
@@ -98,28 +111,22 @@ export function ruleWarnings(values: RobotValues, season: Season): string[] {
 }
 
 export function saveProfile(profile: RobotProfile): string {
-  const values = Object.fromEntries([...profile.entered].map((k) => [k, profile.values[k]]));
-  return JSON.stringify({ version: 1, entered: values });
+  return JSON.stringify({ version: 1, entered: profile.entered });
 }
 
 /** Reads a saved profile. Anything missing or not usable goes back to its placeholder. */
 export function loadProfile(text: string | null): RobotProfile {
   let profile = placeholderProfile();
-  if (!text) return profile;
-  let saved: Record<string, unknown>;
+  let saved: unknown;
   try {
-    const parsed: unknown = JSON.parse(text);
-    const entered = (parsed as { entered?: unknown } | null)?.entered;
-    if (!entered || typeof entered !== 'object') return profile;
-    saved = entered as Record<string, unknown>;
+    saved = (JSON.parse(text ?? 'null') as { entered?: unknown } | null)?.entered;
   } catch {
     return profile;
   }
-  const wanted = { ...profile.values };
-  for (const { key } of ROBOT_FIELDS) if (typeof saved[key] === 'number') wanted[key] = saved[key];
+  if (!saved || typeof saved !== 'object') return profile;
   for (const { key } of ROBOT_FIELDS) {
-    const value = saved[key];
-    if (typeof value === 'number' && !problemWith(key, value, wanted)) profile = withValue(profile, key, value);
+    const value = (saved as Record<string, unknown>)[key];
+    if (typeof value === 'number' && !problemWith(key, value, profile)) profile = withValue(profile, key, value);
   }
-  return profile.values.strafeSpeed > profile.values.topSpeed ? placeholderProfile() : profile;
+  return profile;
 }
