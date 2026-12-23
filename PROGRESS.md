@@ -36,12 +36,24 @@ Rules checked against: section 9 at Team Update 06, section 10 at Team Update 14
 - The pipes are 1.72 inches from the flower's center line, not 2.34
 - The middle ring opening is 3.5 inches, not 3.73
 
-## Next
+### Stage 4: Full matches (built, 100-match check not finished)
+- Match clock, autonomous, transition and driver control, with nectar entry on tips and in the last 60 seconds.
+- Computer partner and opponents on easy, medium or hard. Two people can drive on one computer.
+- Fouls (G402, G407, G410, G417, G421, G426), ranking points, results and replay.
+- Not yet looked at in the browser: the results screen, replay, foul list and two-person driving.
 
-1. Measure the real robot and enter the numbers under **Robot**. The screen explains each test. Stage 2 is still open until then.
-2. Drive it with a real controller and say what feels wrong.
-3. Check a few of the example matches by hand.
-4. Then **Stage 4: Full matches**, or stage 5 first if helping the real robot matters most.
+### Stage 5: Path editor
+- Auto screen with a field map, curves, headings, actions, a timeline, warnings, mirroring and files.
+- "Run 100 times" with random errors. The example "Tip and park" worked in 96 of 100 runs with the placeholder robot.
+- Not yet tried in the browser: opening and saving files, and running a saved auto in a match.
+
+## Next
+1. Stage 4: run `npm run matches` to the end, and check that all 100 matches finish without errors.
+2. **Stage 6: Java export.** Only `scripts/get-ftc-sdk.mjs` exists. It puts the RobotCore and Hardware parts of SDK 12.0.0 in `.cache/`, to compile exported code against. No Java has been written yet. `PathFollower.java` must be the same math as `src/auto/follower.ts`, and a test must compare their motor powers.
+3. Stage 7: test paths, a checklist and a compare screen for the real robot.
+4. Stage 8: drills, graphs and strategy testing.
+5. Stage 2 stays open until the real robot's driving numbers are entered.
+6. Update `QUESTIONS.md` with the stage 4 and 5 guesses: foul limits (`JUDGEMENT`), computer robot skill (`ABILITY`) and error sizes (`USUAL_ERRORS`). Update match 8 in `EXAMPLE-MATCHES.md`, because fouls are called now.
 
 ## Known bugs and limits
 
@@ -49,7 +61,7 @@ Rules checked against: section 9 at Team Update 06, section 10 at Team Update 14
 - No real controller has been tried. The gamepad code was tested with a simulated one.
 - The battery and motor current values in `src/drive/model.ts` are guesses too.
 - **Every intake, launcher, placer and ball number is a placeholder or a guess too.** Do not trust launch accuracy until it is checked with the real robot.
-- There is no match clock and no foul detection until stage 4. So the live score leaves out autonomous points and fouls, counts flowers at any time, and lets you bring in nectar whenever you like.
+- Drive mode has no match clock or fouls. Use Match mode for a full score.
 - The intake never picks up the other alliance's nectar, or nectar from the bottom of a flower. A real robot could, and it would be a foul (G408, G418).
 - Balls launch from the middle of the robot, in the order they were picked up.
 - Pollen never jams inside a flower. Invisible guides above the middle ring make sure of it, because no source shows how the real ring does it (question 4).
