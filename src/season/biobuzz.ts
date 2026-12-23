@@ -101,6 +101,16 @@ export const FLOWER = {
   pipeAcross: 1.72, // Scaled from M figure 10-5. The gaps between pipes are smaller than a pollen
   pipeDeep: 1.72, // Scaled from M figure 9-12
   pipeRadius: 0.5, // Scaled from M figure 9-12
+  /** The holders at both ends of each pipe. */
+  socketRadius: 0.6, // Scaled from M figures 9-12 and 10-5
+  lowerSocketTop: 5.3, // Scaled from M figure 9-12
+  upperSocketBottom: 20.4, // Scaled from M figure 9-12
+  /**
+   * ASSUMPTION: pollen never jams on its way down. G418 says the flower is designed to let
+   * it out at the bottom, but no source shows how the ring steers it. Invisible guides
+   * between the pipes do that here, from this height down to the ring. QUESTIONS.md, question 4.
+   */
+  guideTop: 8,
   ringThickness: 0.35, // CAD
 } as const;
 
@@ -552,6 +562,14 @@ function flowers(): FieldElement[] {
             to: [t * f.pipeDeep, s * f.pipeAcross, f.topHeight - 0.45],
           },
         });
+        for (const [end, low, high, color] of [
+          ['lower', middle + f.ringThickness, f.lowerSocketTop, COLOR.black], ['upper', f.upperSocketBottom, f.topHeight - 0.45, COLOR.honey],
+        ] as const) {
+          parts.push({
+            id: `socket-${end}-${s}-${t}`, color, only: 'drawn',
+            shape: { kind: 'tube', radius: f.socketRadius, from: [t * f.pipeDeep, s * f.pipeAcross, low], to: [t * f.pipeDeep, s * f.pipeAcross, high] },
+          });
+        }
       }
       parts.push(
         {
@@ -568,6 +586,16 @@ function flowers(): FieldElement[] {
       id: 'backstop-back', color: COLOR.backstop,
       shape: { kind: 'beam', from: [-f.backstopFace - 0.2, -0.95, barZ], to: [-f.backstopFace - 0.2, 0.95, barZ], width: 0.4, height: 0.16 },
     });
+    for (const [name, dx, dy] of [['front', 1, 0], ['back', -1, 0], ['left', 0, 1], ['right', 0, -1]] as const) {
+      const low = f.middleRingOpening / 2;
+      const high = f.pipeAcross + f.pipeRadius;
+      const at = (out: number, across: number, z: number): Vec3 => [dx * out - dy * across, dy * out + dx * across, z];
+      const base = middle + f.ringThickness;
+      parts.push({
+        id: `guide-${name}`, color: COLOR.black, only: 'solid',
+        shape: { kind: 'sheet', corners: [at(low, -0.8, base), at(low, 0.8, base), at(high, 0.8, f.guideTop), at(high, -0.8, f.guideTop)], backing: [dx * 0.4, dy * 0.4, 0] },
+      });
+    }
     // Four pollen stacked up from the tile. M 10.3.1 and GUIDE 11.2.
     for (let i = 0; i < 4; i++) {
       parts.push({
@@ -681,6 +709,12 @@ export const biobuzz: Season = {
   robot: {
     startSize: ROBOT.startSize,
     startSizeRule: 'R102',
+    limits: [
+      { key: 'capacity', max: ROBOT.maxBallsHeld, warning: `Holding more than ${ROBOT.maxBallsHeld} balls is a foul (G407).` },
+      { key: 'launchHeight', max: ROBOT.expandedSize[2], warning: `Launch height is over the ${ROBOT.expandedSize[2]} in height limit (R105).` },
+      { key: 'placeHeight', max: ROBOT.expandedSize[2], warning: `Release height is over the ${ROBOT.expandedSize[2]} in height limit (R105).` },
+      { key: 'placeHeight', min: FLOWER.topHeight, warning: `Release height is below the top of a flower (${FLOWER.topHeight} in), so nothing can go in.` },
+    ],
     // Legal under G304: on its own side, touching the wall, clear of the flower and loading zone.
     exampleStart: {
       red: { x: -(FIELD.insideHalf - ROBOT.startSize[0] / 2), y: 0, headingDegrees: 0 },

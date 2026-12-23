@@ -11,6 +11,8 @@
  * field, on top of the tiles. These match FIRST's official field CAD.
  */
 
+import type { RobotKey } from '../robot/profile';
+
 export type Vec2 = readonly [number, number];
 export type Vec3 = readonly [number, number, number];
 export type Alliance = 'red' | 'blue';
@@ -45,6 +47,8 @@ export interface Part {
   position?: Vec3;
   /** Local x and y directions inside the element. z follows from the two. */
   axes?: readonly [Vec3, Vec3];
+  /** `drawn`: nothing bumps into it. `solid`: balls bump into it, but it is not drawn because it is not a real part. */
+  only?: 'drawn' | 'solid';
   /** What this counts as when scoring elements are counted. */
   scoring?: BallKind;
 }
@@ -97,6 +101,8 @@ export interface Season {
     startSize: Vec3;
     /** The rule that sets `startSize`. */
     startSizeRule: string;
+    /** Settings that would break a rule or could not work on this field. */
+    limits: readonly { key: RobotKey; min?: number; max?: number; warning: string }[];
     exampleStart: Record<Alliance, RobotPose>;
   };
   elements: readonly FieldElement[];

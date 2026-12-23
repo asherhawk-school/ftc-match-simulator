@@ -32,6 +32,7 @@ function buildPart(part: Part, element: FieldElement): THREE.Mesh {
   mesh.userData.elementId = element.id;
   mesh.userData.elementName = element.name;
   if (part.scoring) mesh.userData.scoring = part.scoring;
+  mesh.visible = part.only !== 'solid';
   if (part.position) mesh.position.copy(vec(part.position));
   if (part.axes) {
     const x = vec(part.axes[0]).normalize();

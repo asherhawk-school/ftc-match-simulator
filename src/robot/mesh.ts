@@ -3,17 +3,22 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { Wheels } from '../drive/mecanum';
 import { disposeGroup } from '../field/buildField';
 import type { Alliance, RobotPose } from '../season/types';
+import type { RobotValues } from './profile';
 
 const ALLIANCE_COLOR: Record<Alliance, string> = { red: '#c8202b', blue: '#1d3fc4' };
 const ROLLERS = 10;
+
+export type RobotLook = Pick<RobotValues, 'length' | 'width' | 'height' | 'intakeSide' | 'intakeWidth' | 'launchHeight' | 'launchAngle'>;
 
 /** A plain mecanum robot the size of the real one. The arrow on top points to its front. */
 export class RobotMesh {
   readonly group = new THREE.Group();
   private readonly wheels: THREE.Group[] = [];
   private readonly wheelRadius: number;
+  /** Turns with a turret. */
+  private readonly launcher = new THREE.Group();
 
-  constructor({ length, width, height }: { length: number; width: number; height: number }, alliance: Alliance) {
+  constructor({ length, width, height, intakeSide, intakeWidth, launchHeight, launchAngle }: RobotLook, alliance: Alliance) {
     this.group.name = 'robot';
     const color = ALLIANCE_COLOR[alliance];
     const radius = Math.min(2.05, length / 5, height / 2.4);
@@ -47,6 +52,18 @@ export class RobotMesh {
     arrow.position.z = height + 0.04;
     this.group.add(arrow);
 
+    // A roller where the intake is, and a tube that points where balls are launched.
+    const roller = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, intakeWidth, 16), material('#3f9a3d'));
+    const [sideX, sideY] = [[1, 0], [-1, 0], [0, 1], [0, -1]][intakeSide] as [number, number];
+    if (sideY) roller.rotation.z = Math.PI / 2;
+    roller.position.set(sideX * (length / 2 + 0.3), sideY * (width / 2 + 0.3), 3.2);
+    const tube = new THREE.Mesh(new THREE.CylinderGeometry(2.05, 2.05, 5, 24, 1, true), new THREE.MeshStandardMaterial({ color: '#4a5057', side: THREE.DoubleSide }));
+    tube.rotation.z = THREE.MathUtils.degToRad(launchAngle) - Math.PI / 2;
+    this.launcher.add(tube);
+    this.launcher.position.z = launchHeight;
+    roller.castShadow = tube.castShadow = true;
+    this.group.add(roller, this.launcher);
+
     // Same order as the wheel powers: front left, back left, front right, back right.
     for (const y of [1, -1]) {
       for (const x of [1, -1]) {
@@ -61,6 +78,11 @@ export class RobotMesh {
   setPose({ x, y, headingDegrees }: RobotPose): void {
     this.group.position.set(x, y, 0);
     this.group.rotation.z = THREE.MathUtils.degToRad(headingDegrees);
+  }
+
+  /** Radians across the field. */
+  aim(heading: number): void {
+    this.launcher.rotation.z = heading - this.group.rotation.z;
   }
 
   /** `speeds` are wheel surface speeds in inches per second. */

@@ -1,8 +1,11 @@
 import type { Object3D } from 'three';
+import type { Ball } from '../physics/balls';
 import { DriveWorld } from '../physics/world';
+import { Mechanisms, seededRandom, type PlaceKind } from '../robot/mechanisms';
 import type { RobotProfile } from '../robot/profile';
 import { startPose } from '../robot/start';
-import type { Alliance, RobotPose, Season } from '../season/types';
+import { Game } from '../season';
+import type { Alliance, RobotPose, Season, Vec3 } from '../season/types';
 import { turnBetween } from './angles';
 import { calibrate, type Calibration } from './calibrate';
 import type { DriverInput } from './controls';
@@ -12,12 +15,14 @@ import { STEP } from './model';
 /** After a pause, such as a hidden tab, time does not try to catch up by more than this. */
 const LONGEST_FRAME = 0.1;
 
-/** The robot, its settings and the clock. Knows nothing about the screen. */
+/** The robot, the balls, the game and the clock. Knows nothing about the screen. */
 export class Simulation {
   alliance: Alliance = 'red';
   fieldRelative = false;
   calibration: Calibration;
   readonly world: DriveWorld;
+  readonly game: Game;
+  readonly mechanisms: Mechanisms;
   private leftover = 0;
   private before: RobotPose;
 
@@ -25,13 +30,18 @@ export class Simulation {
     this.calibration = calibrate(profile.values);
     this.before = startPose(season, this.alliance, profile.values.length);
     this.world = new DriveWorld(season, field, this.calibration.constants, profile.values, this.before);
+    this.game = new Game(this.world, profile.values);
+    // The same seed every time, so the same driving gives the same shots.
+    this.mechanisms = new Mechanisms(this.world.balls, this.game.rulesFor(() => this.alliance), profile.values, seededRandom(1));
+    this.reset();
   }
 
-  /** Back to the start with a full battery. */
+  /** Every ball and the robot back to the start, with a full battery. */
   reset(): void {
     this.before = startPose(this.season, this.alliance, this.profile.values.length);
     this.world.setPose(this.before);
     this.world.rechargeBattery();
+    this.mechanisms.load(this.game.reset(this.alliance));
     this.leftover = 0;
   }
 
@@ -47,6 +57,9 @@ export class Simulation {
     this.calibration = calibrate(now);
     this.world.setConstants(this.calibration.constants);
     this.world.setBody(now);
+    this.world.balls.setSettings(now);
+    this.game.setSettings(now);
+    this.mechanisms.setValues(now);
     // A bigger robot might not fit where the old one stood.
     if (old.length !== now.length || old.width !== now.width || old.height !== now.height) this.reset();
   }
@@ -64,9 +77,33 @@ export class Simulation {
     this.leftover += Math.min(seconds, LONGEST_FRAME);
     while (this.leftover >= STEP) {
       this.before = this.world.pose;
+      this.mechanisms.step(STEP, input, this.before, this.world.velocity);
       this.world.step(this.command(input));
+      this.game.step(STEP);
       this.leftover -= STEP;
     }
+  }
+
+  /** Returns why it could not, or null. */
+  place(kind: PlaceKind): string | null {
+    return this.mechanisms.place(kind, this.world.pose);
+  }
+
+  /** Returns why it could not, or null. */
+  enterNectar(): string | null {
+    return this.game.enterNectar(this.alliance, this.robots);
+  }
+
+  get robots() {
+    return [{ alliance: this.alliance, ...this.world.footprint }];
+  }
+
+  /** Where to draw a ball. */
+  shownBall(ball: Ball, robot: RobotPose): Vec3 {
+    if (ball.state === 'held') return this.mechanisms.heldPosition(ball, robot);
+    const share = this.leftover / STEP;
+    const { before, position } = ball;
+    return [0, 1, 2].map((i) => before[i]! + (position[i]! - before[i]!) * share) as unknown as Vec3;
   }
 
   /** Where to draw the robot: between the last two steps, so it looks smooth on any screen. */

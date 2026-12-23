@@ -1,3 +1,4 @@
+import { GUESSES } from '../season';
 import type { Season } from '../season/types';
 
 /**
@@ -17,6 +18,25 @@ export interface RobotValues {
   grip: number;
   startPower: number;
   slowSpeed: number;
+  intakeSide: number;
+  intakeWidth: number;
+  intakeReach: number;
+  intakeTime: number;
+  capacity: number;
+  launchSpeed: number;
+  launchAngle: number;
+  launchHeight: number;
+  launchTime: number;
+  launchSpread: number;
+  turret: number;
+  placeHeight: number;
+  placeReach: number;
+  placeTolerance: number;
+  placeTime: number;
+  pollenWeight: number;
+  nectarWeight: number;
+  bounceHeight: number;
+  tipSeconds: number;
 }
 export type RobotKey = keyof RobotValues;
 
@@ -29,9 +49,15 @@ export interface FieldInfo {
   max: number;
   /** PLACEHOLDER. Not measured and not from the manual. */
   placeholder: number;
-  /** `measure` is needed to trust the simulator. `setting` is a preference, not a measurement. */
-  kind: 'measure' | 'size' | 'guess' | 'setting';
+  /** `measure` is needed to trust the driving. `setting` is a preference, not a measurement. */
+  kind: 'measure' | 'size' | 'guess' | 'setting' | 'intake' | 'launcher' | 'placer' | 'balls';
+  /** Named choices. The value is a position in this list. */
+  options?: readonly string[];
+  /** Only whole numbers make sense. */
+  whole?: true;
 }
+
+export const INTAKE_SIDES = ['Front', 'Back', 'Left', 'Right'] as const;
 
 export const ROBOT_FIELDS: readonly FieldInfo[] = [
   { key: 'topSpeed', label: 'Top speed forward', unit: 'in/s', min: 10, max: 150, placeholder: 55, kind: 'measure', hint: 'Get up to full speed, then time a marked distance.' },
@@ -46,6 +72,29 @@ export const ROBOT_FIELDS: readonly FieldInfo[] = [
   { key: 'grip', label: 'Tire grip', unit: 'g', min: 0.2, max: 2, placeholder: 0.9, kind: 'guess', hint: 'Lower numbers make the wheels slip sooner.' },
   { key: 'startPower', label: 'Smallest power that moves it', unit: '%', min: 0, max: 30, placeholder: 5, kind: 'guess', hint: 'Raise the power slowly until the robot starts to roll.' },
   { key: 'slowSpeed', label: 'Slow mode power', unit: '%', min: 5, max: 100, placeholder: 40, kind: 'setting', hint: 'Used while you hold slow mode.' },
+
+  { key: 'intakeSide', label: 'Side it picks up from', unit: '', min: 0, max: 3, placeholder: 0, kind: 'intake', hint: '', options: INTAKE_SIDES },
+  { key: 'intakeWidth', label: 'Width of the pickup', unit: 'in', min: 2, max: 24, placeholder: 14, kind: 'intake', hint: '' },
+  { key: 'intakeReach', label: 'Reach past the robot', unit: 'in', min: 1.5, max: 8, placeholder: 3, kind: 'intake', hint: 'From that side of the robot to the center of the farthest ball it can grab. A flower needs 2.4.' },
+  { key: 'intakeTime', label: 'Time per ball', unit: 's', min: 0.05, max: 5, placeholder: 0.3, kind: 'intake', hint: 'Film it picking up a row of balls, then divide.' },
+  { key: 'capacity', label: 'Balls it holds', unit: '', min: 1, max: 12, placeholder: 4, kind: 'intake', hint: '', whole: true },
+
+  { key: 'launchSpeed', label: 'Launch speed', unit: 'in/s', min: 50, max: 600, placeholder: 220, kind: 'launcher', hint: 'Film a shot next to a tape measure and count frames over the first foot or two.' },
+  { key: 'launchAngle', label: 'Launch angle', unit: '°', min: 10, max: 89, placeholder: 65, kind: 'launcher', hint: 'Up from level.' },
+  { key: 'launchHeight', label: 'Launch height', unit: 'in', min: 3, max: 29, placeholder: 14, kind: 'launcher', hint: 'Where the ball leaves the robot. The simulator launches from the middle of the robot.' },
+  { key: 'launchTime', label: 'Time between shots', unit: 's', min: 0.05, max: 10, placeholder: 0.4, kind: 'launcher', hint: '' },
+  { key: 'launchSpread', label: 'Scatter', unit: '°', min: 0, max: 20, placeholder: 1.5, kind: 'launcher', hint: 'About two thirds of shots land within this angle of where it aims. 0 never misses.' },
+  { key: 'turret', label: 'Aims by itself', unit: '', min: 0, max: 1, placeholder: 0, kind: 'launcher', hint: 'A turret turns to your raised cell. Without one, point the robot.', options: ['No', 'Turret'] },
+
+  { key: 'placeHeight', label: 'Release height', unit: 'in', min: 3, max: 40, placeholder: 23, kind: 'placer', hint: 'Bottom of the ball when it lets go.' },
+  { key: 'placeReach', label: 'Reach past the front', unit: 'in', min: 0, max: 12, placeholder: 2.4, kind: 'placer', hint: 'From the front of the robot to the ball. The middle of a flower is 2.4 behind its front edge.' },
+  { key: 'placeTolerance', label: 'Lines itself up within', unit: 'in', min: 0.1, max: 4, placeholder: 1.5, kind: 'placer', hint: 'How far off you can park and still get the ball in.' },
+  { key: 'placeTime', label: 'Time per ball', unit: 's', min: 0.05, max: 10, placeholder: 0.5, kind: 'placer', hint: '' },
+
+  { key: 'pollenWeight', label: 'Pollen weight', unit: 'oz', min: 0.2, max: 6, placeholder: GUESSES.pollenWeightOunces, kind: 'balls', hint: 'Weigh 10 and divide by 10.' },
+  { key: 'nectarWeight', label: 'Nectar weight', unit: 'oz', min: 0.2, max: 8, placeholder: GUESSES.nectarWeightOunces, kind: 'balls', hint: 'Weigh as many as you have and divide.' },
+  { key: 'bounceHeight', label: 'Bounce height', unit: 'in', min: 0, max: 30, placeholder: GUESSES.bounceHeight, kind: 'balls', hint: 'Drop one from 36 inches onto a field tile. Measure to the bottom of the ball.' },
+  { key: 'tipSeconds', label: 'Time for a hive to tip', unit: 's', min: 0.2, max: 5, placeholder: GUESSES.tipSeconds, kind: 'balls', hint: 'Film one from when it starts to move until the damper stops it.' },
 ];
 
 export interface RobotProfile {
@@ -95,9 +144,10 @@ export function stillPlaceholders(profile: RobotProfile): FieldInfo[] {
 
 /** Why a number cannot be used, or null if it can. */
 export function problemWith(key: RobotKey, value: number, { entered }: Pick<RobotProfile, 'entered'>): string | null {
-  const { min, max, unit } = fieldInfo(key);
+  const { min, max, unit, whole, options } = fieldInfo(key);
   if (!Number.isFinite(value)) return 'Enter a number.';
-  if (value < min || value > max) return `Enter a number from ${min} to ${max} ${unit}.`;
+  if (value < min || value > max) return `Enter a number from ${min} to ${max}${unit && ` ${unit}`}.`;
+  if ((whole || options) && !Number.isInteger(value)) return 'Enter a whole number.';
   if (key === 'strafeSpeed' && value > (entered.topSpeed ?? Infinity)) return `Sideways cannot be faster than forward (${entered.topSpeed} in/s).`;
   if (key === 'topSpeed' && value < (entered.strafeSpeed ?? 0)) return `Forward cannot be slower than sideways (${entered.strafeSpeed} in/s).`;
   return null;
@@ -107,7 +157,10 @@ export function problemWith(key: RobotKey, value: number, { entered }: Pick<Robo
 export function ruleWarnings(values: RobotValues, season: Season): string[] {
   const [width, length, height] = season.robot.startSize;
   const over = ([['width', width], ['length', length], ['height', height]] as const).filter(([k, limit]) => values[k] > limit);
-  return over.map(([k, limit]) => `${k[0]!.toUpperCase()}${k.slice(1)} is over the ${limit} in starting limit (${season.robot.startSizeRule}).`);
+  return [
+    ...over.map(([k, limit]) => `${k[0]!.toUpperCase()}${k.slice(1)} is over the ${limit} in starting limit (${season.robot.startSizeRule}).`),
+    ...season.robot.limits.filter(({ key, min = -Infinity, max = Infinity }) => values[key] < min || values[key] > max).map((l) => l.warning),
+  ];
 }
 
 export function saveProfile(profile: RobotProfile): string {

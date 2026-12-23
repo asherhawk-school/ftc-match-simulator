@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, test, vi } from 'vitest';
 import { turnBetween } from '../src/drive/angles';
 import { calibrate } from '../src/drive/calibrate';
-import { Controls, readKeys, readPad, stick, type PadLike } from '../src/drive/controls';
+import { Controls, NO_INPUT, readKeys, readPad, stick, type PadLike } from '../src/drive/controls';
 import { Simulation } from '../src/drive/simulation';
 import { buildField } from '../src/field/buildField';
 import { loadPhysics } from '../src/physics/world';
@@ -11,7 +11,7 @@ import { biobuzz } from '../src/season/biobuzz';
 function pad(axes: number[], pressed: number[] = [], mapping = 'standard'): PadLike {
   return { id: 'Test pad', connected: true, mapping, axes, buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: pressed.includes(i) })) };
 }
-const none = { forward: 0, strafe: 0, turn: 0, slow: false };
+const none = NO_INPUT;
 
 describe('gamepad', () => {
   test('left stick drives, right stick turns, a bumper slows', () => {
@@ -19,6 +19,11 @@ describe('gamepad', () => {
     expect(readPad(pad([1, 0, 0, 0]))).toEqual({ ...none, strafe: 1 });
     expect(readPad(pad([0, 0, 1, 0]))).toEqual({ ...none, turn: 1 });
     expect(readPad(pad([0, 0, 0, 0], [5]))).toEqual({ ...none, slow: true });
+  });
+
+  test('triggers run the intake and the launcher', () => {
+    expect(readPad(pad([0, 0, 0, 0], [6]))).toEqual({ ...none, intake: true });
+    expect(readPad(pad([0, 0, 0, 0], [7]))).toEqual({ ...none, launch: true });
   });
 
   test('a resting stick does nothing, and movement starts smoothly', () => {
@@ -33,7 +38,7 @@ describe('gamepad', () => {
 describe('controls', () => {
   const key = (code: string, extra: object = {}) => Object.assign(new Event('keydown', { cancelable: true }), { code, repeat: false, ...extra });
   function setup(pads: PadLike[] = []) {
-    const actions = { reset: vi.fn(), switchMode: vi.fn() };
+    const actions = { reset: vi.fn(), switchMode: vi.fn(), place: vi.fn(), enterNectar: vi.fn() };
     const target = new EventTarget() as unknown as Window;
     return { actions, target, pads, controls: new Controls(actions, target, () => pads) };
   }
@@ -72,6 +77,30 @@ describe('controls', () => {
     pads[0] = pad([0, 0, 0, 0], [8]);
     controls.read();
     expect(actions.switchMode).toHaveBeenCalledTimes(1);
+  });
+
+  test('Space launches while held, and I switches the intake on and off', () => {
+    const { target, controls } = setup();
+    target.dispatchEvent(key('Space'));
+    target.dispatchEvent(key('KeyI'));
+    expect(controls.read()).toEqual({ ...none, launch: true, intake: true });
+    target.dispatchEvent(Object.assign(new Event('keyup'), { code: 'Space' }));
+    target.dispatchEvent(key('KeyI', { repeat: true }));
+    expect(controls.read()).toEqual({ ...none, intake: true });
+    target.dispatchEvent(key('KeyI'));
+    expect(controls.read()).toEqual(none);
+  });
+
+  test('placing and entering nectar happen once per press, from keys and buttons', () => {
+    const { target, controls, actions, pads } = setup([pad([0, 0, 0, 0])]);
+    for (const code of ['KeyO', 'KeyP', 'KeyN']) target.dispatchEvent(key(code));
+    controls.read();
+    pads[0] = pad([0, 0, 0, 0], [0, 1, 2, 3]);
+    controls.read();
+    controls.read();
+    expect(actions.place.mock.calls).toEqual([['pollen'], ['nectar'], ['pollen'], ['nectar']]);
+    expect(actions.enterNectar).toHaveBeenCalledTimes(2);
+    expect(controls.intakeOn).toBe(true);
   });
 
   test('says when a gamepad has a layout the browser does not know', () => {
