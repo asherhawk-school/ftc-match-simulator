@@ -244,7 +244,7 @@ function venue(): FieldElement {
   return {
     id: 'venue',
     name: 'Venue floor',
-    parts: [rectangle('floor', -1200, 1200, -1200, 1200, z - 0.5, z - 0.02, COLOR.venue)],
+    parts: [rectangle('floor', -3000, 3000, -3000, 3000, z - 0.5, z - 0.02, COLOR.venue)],
   };
 }
 

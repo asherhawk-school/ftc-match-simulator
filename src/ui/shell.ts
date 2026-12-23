@@ -2,6 +2,7 @@ import type { ViewName } from '../camera/views';
 import type { CheckResult } from '../field/check';
 import { centimeters, inches } from '../measure/distance';
 import type { MeasureState } from '../measure/tool';
+import { button, choice, el, text } from './dom';
 
 const VIEWS: readonly [ViewName, string][] = [
   ['driver-red', 'Red driver'],
@@ -14,7 +15,12 @@ const VIEWS: readonly [ViewName, string][] = [
 export interface ShellEvents {
   view(name: ViewName): void;
   measure(on: boolean): void;
+  /** Panels opened or closed, so `covered` changed. */
+  layout(): void;
 }
+
+/** Panels that share the right side. Only one is open at a time. */
+export type SidePanel = 'robot' | 'checks';
 
 /** Everything on the page except the 3D canvas. */
 export class Shell {
@@ -22,40 +28,35 @@ export class Shell {
   readonly distance = el('div', 'distance');
   private readonly status = el('div', 'status');
   private readonly measurePanel = el('section', 'panel measure');
-  private readonly checksPanel = el('section', 'panel checks');
-  private readonly viewButtons = new Map<ViewName, HTMLButtonElement>();
+  private readonly checksPanel = el('section', 'panel side');
+  private readonly views = choice('Camera', VIEWS, (name) => this.events.view(name));
   private readonly measureButton = button('Measure');
-  private readonly checksButton = button('Manual check');
+  private readonly sides: Record<SidePanel, { panel: HTMLElement; button: HTMLButtonElement }>;
 
-  constructor(root: HTMLElement, private readonly events: ShellEvents) {
+  constructor(private readonly root: HTMLElement, private readonly events: ShellEvents, robotPanel: HTMLElement, private readonly dashboard: HTMLElement) {
     this.distance.hidden = true;
     this.measurePanel.hidden = true;
     this.measurePanel.setAttribute('aria-live', 'polite');
     this.checksPanel.hidden = true;
     this.stage.append(this.distance);
 
-    const views = el('div', 'group');
-    views.setAttribute('role', 'group');
-    views.setAttribute('aria-label', 'Camera');
-    for (const [name, label] of VIEWS) {
-      const b = button(label);
-      b.addEventListener('click', () => this.events.view(name));
-      this.viewButtons.set(name, b);
-      views.append(b);
-    }
+    this.sides = {
+      robot: { panel: robotPanel, button: button('Robot', () => this.toggleSide('robot')) },
+      checks: { panel: this.checksPanel, button: button('Manual check', () => this.toggleSide('checks')) },
+    };
     const tools = el('div', 'group');
-    tools.append(this.measureButton, this.checksButton);
+    tools.append(this.sides.robot.button, this.measureButton, this.sides.checks.button);
+    for (const b of tools.children) b.ariaPressed = 'false';
     this.measureButton.addEventListener('click', () => this.events.measure(this.measureButton.ariaPressed !== 'true'));
-    this.checksButton.addEventListener('click', () => this.toggleChecks());
     const bar = el('nav', 'bar');
-    bar.append(views, tools);
+    bar.append(this.views.node, tools);
 
-    root.append(this.stage, bar, this.measurePanel, this.status, this.checksPanel);
+    root.append(this.stage, bar, this.measurePanel, this.status, dashboard, robotPanel, this.checksPanel);
     this.showMeasurement({ start: null, end: null, open: false, result: null });
   }
 
   setView(name: ViewName): void {
-    for (const [key, b] of this.viewButtons) b.ariaPressed = String(key === name);
+    this.views.set(name);
   }
 
   setMeasuring(on: boolean): void {
@@ -98,8 +99,7 @@ export class Shell {
     const wrong = count('wrong');
     const cad = count('follows-cad');
     const header = el('header');
-    const close = button('Close');
-    close.addEventListener('click', () => this.toggleChecks(false));
+    const close = button('Close', () => this.toggleSide('checks', false));
     header.append(
       text('h2', 'Manual check'), close,
       text('p', `${count('match')} of ${results.length} match the manual.`
@@ -130,27 +130,22 @@ export class Shell {
     this.checksPanel.replaceChildren(header, scroll);
   }
 
-  toggleChecks(on = this.checksPanel.hidden): void {
-    this.checksPanel.hidden = !on;
-    this.checksButton.ariaPressed = String(on);
+  toggleSide(name: SidePanel, on = Boolean(this.sides[name].panel.hidden)): void {
+    for (const [key, side] of Object.entries(this.sides)) {
+      const open = on && key === name;
+      side.panel.hidden = !open;
+      side.button.ariaPressed = String(open);
+    }
+    this.root.classList.toggle('side-open', on);
+    this.events.layout();
   }
-}
 
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = ''): HTMLElementTagNameMap[K] {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  return node;
-}
-
-function text<K extends keyof HTMLElementTagNameMap>(tag: K, content: string, className = ''): HTMLElementTagNameMap[K] {
-  const node = el(tag, className);
-  node.textContent = content;
-  return node;
-}
-
-function button(label: string): HTMLButtonElement {
-  const b = text('button', label);
-  b.type = 'button';
-  b.ariaPressed = 'false';
-  return b;
+  /** How much of the right side panels hide, in pixels. On a narrow window they sit over the bottom instead. */
+  get covered(): number {
+    if (this.root.clientWidth <= 720) return 0;
+    const lefts = [this.dashboard, ...Object.values(this.sides).map((s) => s.panel)]
+      .filter((p) => p.offsetWidth > 0)
+      .map((p) => p.getBoundingClientRect().left);
+    return this.root.getBoundingClientRect().right - Math.min(...lefts, this.root.getBoundingClientRect().right);
+  }
 }

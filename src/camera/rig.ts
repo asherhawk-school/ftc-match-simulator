@@ -1,22 +1,27 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { turnBetween } from '../drive/angles';
 import type { RobotPose, Season } from '../season/types';
 import { chaseView, driverView, freeViewStart, topView, type CameraPose, type ViewName } from './views';
 
 /** Space kept clear around the field in the top view, for the alliance areas. */
 const TOP_HALF_WIDTH = 132;
+/** The right side only needs room for the field itself when a panel covers the rest. */
+const TOP_RIGHT_EDGE = 75;
 const TOP_HALF_HEIGHT = 80;
+/** Seconds the chase view takes to catch up with most of a turn. */
+const CHASE_LAG = 0.12;
 
 /** Owns the cameras. The top view is flat, so distances there are not distorted. */
 export class CameraRig {
   readonly perspective = new THREE.PerspectiveCamera(50, 1, 1, 1500);
   readonly flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 1000);
   view: ViewName = 'free';
-  robot: RobotPose;
+  private robot: RobotPose;
 
   private readonly free: OrbitControls;
   private readonly pan: OrbitControls;
-  private aspect = 1;
+  private size = { width: 1, height: 1, covered: 0 };
 
   constructor(private readonly season: Season, canvas: HTMLElement) {
     this.robot = season.robot.exampleStart.red;
@@ -63,24 +68,35 @@ export class CameraRig {
       }
       this.free.update();
     }
-    this.resize(this.aspect);
+    this.resize();
     this.update();
   }
 
-  resize(aspect: number): void {
-    this.aspect = aspect;
-    this.perspective.aspect = aspect;
+  /** Tells the chase view where the robot is. It turns a little behind the robot, so spins are easier to follow. */
+  follow(robot: RobotPose, seconds: number): void {
+    const share = this.view === 'chase' ? 1 - Math.exp(-seconds / CHASE_LAG) : 1;
+    this.robot = { ...robot, headingDegrees: this.robot.headingDegrees + turnBetween(this.robot.headingDegrees, robot.headingDegrees) * share };
+  }
+
+  /** `covered` is how many pixels on the right are behind panels. The view centers in what is left. */
+  resize({ width, height, covered } = this.size): void {
+    this.size = { width, height, covered };
+    const open = Math.max(width / 3, width - covered);
+    this.perspective.aspect = width / height;
     // Hold the width of the view on narrow windows.
     const wide = THREE.MathUtils.degToRad(this.view.startsWith('driver') ? 88 : 72);
-    const needed = 2 * Math.atan(Math.tan(wide / 2) / aspect);
+    const needed = 2 * Math.atan((Math.tan(wide / 2) * height) / open);
     this.perspective.fov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(needed), 42, 82);
-    this.perspective.updateProjectionMatrix();
+    this.perspective.setViewOffset(width, height, (width - open) / 2, 0, width, height);
 
-    const halfHeight = Math.max(TOP_HALF_HEIGHT, TOP_HALF_WIDTH / aspect);
-    this.flat.top = halfHeight;
-    this.flat.bottom = -halfHeight;
-    this.flat.left = -halfHeight * aspect;
-    this.flat.right = halfHeight * aspect;
+    const least = covered > 0 ? TOP_HALF_WIDTH + TOP_RIGHT_EDGE : 2 * TOP_HALF_WIDTH;
+    const inchesPerPixel = Math.max(least / open, (2 * TOP_HALF_HEIGHT) / height);
+    const shown = Math.min(2 * TOP_HALF_WIDTH, open * inchesPerPixel);
+    const middle = shown / 2 - TOP_HALF_WIDTH;
+    this.flat.left = middle - (open * inchesPerPixel) / 2;
+    this.flat.right = this.flat.left + width * inchesPerPixel;
+    this.flat.top = (height * inchesPerPixel) / 2;
+    this.flat.bottom = -this.flat.top;
     this.flat.updateProjectionMatrix();
   }
 

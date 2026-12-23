@@ -1,0 +1,128 @@
+import type { Calibration, TestDrive } from '../drive/calibrate';
+import { problemWith, ROBOT_FIELDS, stillPlaceholders, type FieldInfo, type RobotKey, type RobotProfile } from '../robot/profile';
+import { button, el, text } from './dom';
+
+export interface RobotPanelEvents {
+  enter(key: RobotKey, value: number): void;
+  clear(key: RobotKey): void;
+  close(): void;
+}
+
+const GROUPS: readonly [FieldInfo['kind'], string, string][] = [
+  ['measure', 'Driving', 'Measure each one about three times on field tiles, with a full battery.'],
+  ['size', 'Size', ''],
+  ['guess', 'Guesses', 'Fine to leave alone until something feels wrong.'],
+  ['setting', 'Settings', ''],
+];
+
+/** The calibration screen: numbers from the real robot next to what the simulator does with them. */
+export class RobotPanel {
+  readonly node = el('section', 'panel side robot');
+  private readonly summary = text('p', '');
+  private readonly notes = el('ul', 'notes');
+  private readonly rows = new Map<RobotKey, { input: HTMLInputElement; tag: HTMLElement; undo: HTMLButtonElement; problem: HTMLElement; result: HTMLElement | null }>();
+  private profile: RobotProfile | null = null;
+
+  constructor(private readonly events: RobotPanelEvents) {
+    this.node.hidden = true;
+    const header = el('header');
+    header.append(text('h2', 'Robot'), button('Close', () => this.events.close()), this.summary, this.notes);
+    this.notes.setAttribute('aria-live', 'polite');
+    const scroll = el('div', 'scroll');
+    for (const [kind, title, about] of GROUPS) {
+      const table = el('table');
+      const caption = text('caption', title);
+      if (about) caption.append(text('small', about));
+      table.append(caption);
+      if (kind === 'measure') {
+        const head = el('tr');
+        head.append(text('th', 'Measurement'), text('th', 'Your robot', 'n'), text('th', 'Simulator', 'n'));
+        table.append(head);
+      }
+      for (const info of ROBOT_FIELDS.filter((f) => f.kind === kind)) table.append(this.row(info));
+      scroll.append(table);
+    }
+    this.node.append(header, scroll);
+  }
+
+  show(profile: RobotProfile, { notes }: Calibration, driven: TestDrive, warnings: readonly string[]): void {
+    this.profile = profile;
+    const left = stillPlaceholders(profile).length;
+    this.summary.textContent = left
+      ? `${left} of ${ROBOT_FIELDS.filter((f) => f.kind === 'measure').length} driving numbers are placeholders, not measurements.`
+      : 'Every driving number has been entered.';
+    this.notes.replaceChildren(...[...notes, ...warnings].map((n) => text('li', n)));
+    for (const { key, kind, unit } of ROBOT_FIELDS) {
+      const { input, tag, undo, problem, result } = this.rows.get(key)!;
+      const entered = profile.entered[key] !== undefined;
+      input.value = String(profile.values[key]);
+      input.ariaInvalid = 'false';
+      problem.textContent = '';
+      tag.textContent = entered ? { measure: 'Measured', size: 'Entered', guess: 'Entered', setting: '' }[kind]
+        : { measure: 'Placeholder', size: 'Placeholder', guess: 'Guess', setting: '' }[kind];
+      tag.classList.toggle('entered', entered);
+      undo.hidden = !entered;
+      if (result) {
+        const value = driven[key as keyof TestDrive];
+        const off = Math.abs(value / profile.values[key] - 1);
+        result.textContent = `${value.toFixed(value < 10 ? 2 : 1)} ${unit}`;
+        result.className = `n ${off <= 0.1 ? 'match' : 'wrong'}`;
+        result.title = off <= 0.1 ? 'Within 10% of your number' : 'More than 10% away from your number';
+      }
+    }
+  }
+
+  private row(info: FieldInfo): HTMLTableRowElement {
+    const row = el('tr');
+    const name = el('td');
+    const label = text('label', info.label);
+    const input = el('input');
+    input.id = `robot-${info.key}`;
+    label.htmlFor = input.id;
+    input.type = 'number';
+    input.step = 'any';
+    input.min = String(info.min);
+    input.max = String(info.max);
+    input.inputMode = 'decimal';
+    const tag = text('span', '', 'tag');
+    const undo = button('Undo', () => this.events.clear(info.key));
+    undo.className = 'link';
+    undo.ariaLabel = `Undo ${info.label}`;
+    const problem = text('small', '', 'problem');
+    problem.id = `${input.id}-problem`;
+    problem.setAttribute('role', 'alert');
+    input.setAttribute('aria-describedby', problem.id);
+    const state = el('div', 'state');
+    state.append(tag, undo);
+    name.append(label, state);
+    if (info.hint) name.append(text('small', info.hint));
+    name.append(problem);
+
+    // Browsers report no change when someone types the number that was already there,
+    // but entering a measurement that equals the placeholder still counts.
+    let typed = false;
+    const commit = () => {
+      if (!typed) return;
+      typed = false;
+      const value = input.value.trim() === '' ? Number.NaN : Number(input.value);
+      const wrong = this.profile && problemWith(info.key, value, this.profile);
+      if (wrong) {
+        problem.textContent = wrong;
+        input.ariaInvalid = 'true';
+      } else this.events.enter(info.key, value);
+    };
+    input.addEventListener('input', () => { typed = true; });
+    input.addEventListener('change', commit);
+    input.addEventListener('blur', commit);
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') input.blur(); });
+
+    const entry = el('td', 'n');
+    entry.append(input, text('span', info.unit, 'unit'));
+    const tested = info.kind === 'measure' && info.key !== 'weight';
+    const result = info.kind === 'measure' ? el('td', 'n') : null;
+    row.append(name, entry);
+    if (result) row.append(result);
+    this.rows.set(info.key, { input, tag, undo, problem, result: tested ? result : null });
+    return row;
+  }
+}
