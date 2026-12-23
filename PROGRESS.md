@@ -42,7 +42,7 @@ Rules checked against: section 9 at Team Update 06, section 10 at Team Update 14
 - Fouls (G402, G407, G410, G417, G421, G426), ranking points, a results screen and replay
 - Your robot can also play the whole match by itself, or start with an auto you made
 
-**"Done when" result:** met. A full match was played in the browser from start to final score, with the results, foul list, replay and a second driver checked. 100 automatic matches finished with no errors on commit `ffb6fdc`, and a test plays 2 matches on every version since. Average alliance score: easy 107, medium 161, hard 187.
+**"Done when" result:** met. A full match was played in the browser from start to final score, with the results, foul list, replay and a second driver checked. 100 automatic matches finished with no errors on commit `eb0abc9` (December 23, 2026, with the real ball weights), and a test plays 2 matches on every version. Average alliance score: easy 104, medium 162, hard 188.
 
 **A robot that picks up and launches by itself**
 - In **Drive**, press **Watch it intake and shoot**. Moving a stick or pressing a drive key takes over again
