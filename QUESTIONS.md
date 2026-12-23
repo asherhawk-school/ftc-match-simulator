@@ -2,6 +2,12 @@
 
 Things the official manual does not settle. Section numbers are from the Competition Manual, read December 22, 2026 (section 9 at Team Update 06, section 10 at Team Update 14).
 
+## Needed to finish stage 2 (driving)
+
+### 7. How does your robot really drive?
+
+The simulator uses placeholders for all six of these. Enter the real ones under **Robot**: top speed forward, top speed sideways, top turning speed, time to full speed, stopping distance, and weight.
+
 ## Needed before stage 3 (balls and scoring)
 
 ### 2. Is there a penalty for putting pollen in a flower before the last 60 seconds?
