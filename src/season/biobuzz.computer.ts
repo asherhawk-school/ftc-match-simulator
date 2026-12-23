@@ -213,7 +213,7 @@ export class ComputerDriver implements Driver {
     const auto = match.clock.phase === 'auto';
     const last = match.clock.left <= MATCH.finalSeconds;
     const { held } = robot;
-    const goesForFlowers = last && this.focus !== 'tips' && (this.focus === 'flowers' || this.ability.flowers.includes(robot.station));
+    const goesForFlowers = last && robot.values.placer === 1 && this.focus !== 'tips' && (this.focus === 'flowers' || this.ability.flowers.includes(robot.station));
     if (goesForFlowers) {
       const place = this.bestFlower(robot, match);
       if (place) return place;

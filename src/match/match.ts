@@ -63,7 +63,7 @@ export const MATCH_END = TELEOP_START + MATCH.teleopSeconds;
 const NECTAR_DELAY = 2;
 const NECTAR_PACE = 1.2;
 /** M 10.5 waits until everything has come to rest. Balls that never quite stop end the wait here. */
-const LONGEST_SETTLE = 12;
+const LONGEST_SETTLE = 16;
 const SIDES: readonly Alliance[] = ['red', 'blue'];
 
 /** Runs one match: the clock, who may move, nectar, fouls and the score. */

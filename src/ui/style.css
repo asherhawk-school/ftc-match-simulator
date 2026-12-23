@@ -86,6 +86,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .robot .tag.entered { color: var(--ok); }
 .robot .link { border: 0; background: none; padding: 0; color: var(--muted); text-decoration: underline; font-size: 12px; }
 .robot .problem { color: var(--bad); }
+.robot .source:empty { display: none; }
+.robot .base { grid-column: 1 / -1; display: grid; grid-template-columns: auto 1fr; gap: 4px 8px; align-items: center; margin-top: 6px; }
+.robot .base small { grid-column: 1 / -1; }
+.robot .base label { white-space: nowrap; }
+.robot .base select { min-width: 0; width: 100%; }
 .robot .notes { grid-column: 1 / -1; margin: 6px 0 0; padding: 0; list-style: none; color: var(--cad); }
 .robot .notes:empty { display: none; }
 

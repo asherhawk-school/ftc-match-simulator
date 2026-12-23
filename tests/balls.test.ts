@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, test } from 'vitest';
 import { airDrag, type Ball } from '../src/physics/balls';
 import { loadPhysics } from '../src/physics/world';
 import { flightPath } from '../src/robot/flight';
-import { FIELD, GUESSES, side } from '../src/season/biobuzz';
+import { BALL_WEIGHT, FIELD, GUESSES, side } from '../src/season/biobuzz';
 import { inCell, inGarden } from '../src/season/biobuzz.referee';
 import type { Vec3 } from '../src/season/types';
 import { FieldHand } from './support/fieldHand';
@@ -47,7 +47,7 @@ test('the drawn flight path is the one a ball follows', () => {
   const hand = new FieldHand();
   const ball = pollen(hand);
   const [from, speed]: [Vec3, Vec3] = [[-50, -50, 14], [70, 0, 200]];
-  const path = flightPath(from, speed, airDrag(ball.radius, GUESSES.pollenWeightOunces));
+  const path = flightPath(from, speed, airDrag(ball.radius, BALL_WEIGHT.pollen));
   hand.world.balls.put(ball, from, speed);
   for (let i = 1; i <= 90; i++) {
     hand.run(1 / 120);

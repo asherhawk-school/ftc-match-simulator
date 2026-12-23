@@ -84,6 +84,20 @@ export function raisedOpening(alliance: Alliance, up: HiveEnd): Vec3 {
   return fromHive([0, y, HIVE_LOCAL.floor + HIVE.shoulderHeight * 0.75], alliance, hiveTilt(up));
 }
 
+/** Whether a ball on this path drops into the raised cell. */
+export function entersCell(path: readonly Vec3[], radius: number, a: Alliance, up: HiveEnd, degrees = hiveTilt(up)): boolean {
+  const s = up === 'scoring' ? 1 : -1;
+  for (let i = 1; i < path.length; i++) {
+    const before = toHive(path[i - 1]!, a, degrees);
+    const after = toHive(path[i]!, a, degrees);
+    const [d0, d1] = [before[1] * s - HIVE_LOCAL.outer, after[1] * s - HIVE_LOCAL.outer];
+    if (d0 < 0 || d1 >= 0) continue;
+    const share = d0 / (d0 - d1);
+    return withinOpening(before[0] + (after[0] - before[0]) * share, before[2] + (after[2] - before[2]) * share, radius);
+  }
+  return false;
+}
+
 export interface TipPoint {
   /** In the same unit as the weights. */
   load: number;

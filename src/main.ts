@@ -21,8 +21,8 @@ import { PracticeMode } from './modes/practice';
 import { loadPhysics } from './physics/world';
 import { History } from './practice/sessions';
 import { AimLine } from './robot/aimLine';
-import { loadProfile, ruleWarnings, saveProfile, stillPlaceholders, withPlaceholder, withValue, type RobotProfile } from './robot/profile';
-import { currentSeason } from './season';
+import { loadProfile, profileFrom, ruleWarnings, saveProfile, stillPlaceholders, withBase, withPlaceholder, withValue, type RobotProfile } from './robot/profile';
+import { currentSeason, ROBOTS } from './season';
 import type { Alliance, RobotPose } from './season/types';
 import { Dashboard } from './ui/dashboard';
 import type { AutoChoice } from './ui/matchPanel';
@@ -61,7 +61,9 @@ async function start(): Promise<void> {
   const field = buildField(season);
   scene.add(field);
 
-  let profile = loadProfile(readSaved(SAVED_ROBOT));
+  // The first visit starts with a real robot, not the made-up one.
+  const savedRobot = readSaved(SAVED_ROBOT);
+  let profile = savedRobot ? loadProfile(savedRobot) : profileFrom({}, ROBOTS[0]);
   const sim = new Simulation(season, field, profile);
   const aimLine = new AimLine();
   scene.add(aimLine.points);
@@ -85,6 +87,7 @@ async function start(): Promise<void> {
   const robotPanel = new RobotPanel({
     enter: (key, value) => setProfile(withValue(profile, key, value)),
     clear: (key) => setProfile(withPlaceholder(profile, key)),
+    choose: (id) => setProfile(withBase(profile, id)),
     close: () => shell.toggleSide('robot', false),
   });
 

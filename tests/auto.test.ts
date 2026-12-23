@@ -10,6 +10,7 @@ import { startMatch } from '../src/match/lineup';
 import { loadPhysics } from '../src/physics/world';
 import { placeholderProfile, profileFrom } from '../src/robot/profile';
 import { seededRandom } from '../src/robot/mechanisms';
+import { ROBOTS } from '../src/season';
 import { emptyAuto, exampleAuto, intakeAndShootAuto, planWarnings } from '../src/season/biobuzz.autos';
 import { biobuzz, FIELD } from '../src/season/biobuzz';
 import { newSimulation } from './support/world';
@@ -124,6 +125,27 @@ describe('the example auto', () => {
     for (const each of [plan, mirrored(plan)]) {
       expect(runTrial(sim, biobuzz, each, 1, null)).toMatchObject({ leave: true, tips: 2, parked: true, fouls: 0, finished: true, points: 48 });
     }
+  });
+
+  test('the ready-made robots tip and park too, and shoot from where their launcher scores', () => {
+    for (const robot of ROBOTS) {
+      const own = newSimulation();
+      own.setProfile(profileFrom({}, robot));
+      for (const [make, tips, points] of [[exampleAuto, 1, 28], [intakeAndShootAuto, 2, 48]] as const) {
+        const plan: AutoPlan = { id: robot.id, alliance: 'red', ...make('red', own.you.values) };
+        const { values, calibration } = own.you;
+        expect(planWarnings(plan, new Timeline(plan, toSteps(plan, limitsOf(values, calibration)), values), values)).toEqual([]);
+        expect(runTrial(own, biobuzz, plan, 1, null)).toMatchObject({ tips, parked: true, fouls: 0, points });
+      }
+    }
+  });
+
+  test('an auto moves to where another launcher scores from', () => {
+    const own = newSimulation();
+    own.setProfile(profileFrom({ launchSpeed: 230, launchAngle: 60 }));
+    const plan: AutoPlan = { id: 'moved', alliance: 'red', ...exampleAuto('red', own.you.values) };
+    expect(plan.points[1]!.y).not.toBe(-52);
+    expect(runTrial(own, biobuzz, plan, 1, null)).toMatchObject({ tips: 1, parked: true });
   });
 
   test('the same seed gives the same run, and another seed a different one', () => {

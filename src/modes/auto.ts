@@ -61,7 +61,7 @@ export class AutoMode implements Mode {
 
   constructor(private readonly sim: Simulation, private readonly season: Season, readonly library: Library, private readonly events: AutoModeEvents) {
     // The first one in the list is what opens, so save the bigger example last.
-    if (!library.plans.length) for (const make of EXAMPLE_AUTOS) library.save(this.example(make(sim.alliance, sim.you.values.length), sim.alliance));
+    if (!library.plans.length) for (const make of EXAMPLE_AUTOS) library.save(this.example(make(sim.alliance, sim.you.values), sim.alliance));
     this.editor = new PlanEditor(library.plans[0]!, () => this.planChanged(), season.field.insideHalf);
     this.timeline = this.planned();
     this.canvas = new PathCanvas(this.editor, fieldMap(), season.field.insideHalf, () => sim.you.values, () => this.timeline);
@@ -114,7 +114,7 @@ export class AutoMode implements Mode {
     const test = TEST_PATHS.find((t) => t.name === name);
     if (test) this.add({ ...structuredClone(test), id: newId() });
     const { alliance } = this.plan;
-    const made = EXAMPLE_AUTOS.map((make) => make(alliance, this.sim.you.values.length)).find((e) => e.name === name);
+    const made = EXAMPLE_AUTOS.map((make) => make(alliance, this.sim.you.values)).find((e) => e.name === name);
     if (made) this.add(this.example(made, alliance));
   }
 
@@ -185,7 +185,7 @@ export class AutoMode implements Mode {
     this.library.remove(this.plan.id);
     if (!this.library.plans.length) {
       const { alliance } = this.plan;
-      this.library.save(this.example(EXAMPLE_AUTOS[0](alliance, this.sim.you.values.length), alliance));
+      this.library.save(this.example(EXAMPLE_AUTOS[0](alliance, this.sim.you.values), alliance));
     }
     this.open(this.library.plans[0]!);
   }

@@ -2,9 +2,9 @@
 import type { Ball, Balls } from '../physics/balls';
 import type { DriveWorld } from '../physics/world';
 import type { MechanismRules } from '../robot/mechanisms';
-import { ALLIANCES, BALL, FIELD, FLOWER, flowerCenter, FLOWERS, HIVE_LOCAL, HIVE_START, hiveTilt, loadingZone, MATCH, ROBOT, side } from './biobuzz';
+import { ALLIANCES, BALL, FIELD, FLOWER, flowerCenter, FLOWERS, HIVE_START, hiveTilt, loadingZone, MATCH, ROBOT, side } from './biobuzz';
 import {
-  inCell, inFlower, inGarden, isParked, raisedOpening, readFlowers, tipPoint, toHive, withinOpening, type Footprint, type HiveEnd,
+  entersCell, inCell, inFlower, inGarden, isParked, raisedOpening, readFlowers, tipPoint, type Footprint, type HiveEnd,
 } from './biobuzz.referee';
 import { NOTHING, scoreMatch, type AllianceRecord, type AllianceScore, type MatchRecord } from './biobuzz.scoring';
 import type { Alliance, RobotPose, Vec3 } from './types';
@@ -182,7 +182,7 @@ export class BiobuzzGame {
       },
       openingNear,
       aimAt: () => raisedOpening(alliance(), this.hives[alliance()].up),
-      isOnTarget: (path, radius) => this.entersCell(alliance(), path, radius),
+      isOnTarget: (path, radius) => entersCell(path, radius, alliance(), this.hives[alliance()].up, this.hives[alliance()].degrees),
     };
   }
 
@@ -255,21 +255,6 @@ export class BiobuzzGame {
       if (this.balls.isClear(at, r) && !openingNear(at, 5) && !robots.some((robot) => nearRobot(at, r, robot))) return at;
     }
     return [0, 0, r];
-  }
-
-  /** The path goes in through the raised cell's opening without clipping its edge. */
-  private entersCell(a: Alliance, path: readonly Vec3[], radius: number): boolean {
-    const { up, degrees } = this.hives[a];
-    const s = up === 'scoring' ? 1 : -1;
-    for (let i = 1; i < path.length; i++) {
-      const before = toHive(path[i - 1]!, a, degrees);
-      const after = toHive(path[i]!, a, degrees);
-      const [d0, d1] = [before[1] * s - HIVE_LOCAL.outer, after[1] * s - HIVE_LOCAL.outer];
-      if (d0 < 0 || d1 >= 0) continue;
-      const share = d0 / (d0 - d1);
-      return withinOpening(before[0] + (after[0] - before[0]) * share, before[2] + (after[2] - before[2]) * share, radius);
-    }
-    return false;
   }
 }
 

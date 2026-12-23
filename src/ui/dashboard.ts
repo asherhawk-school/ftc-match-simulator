@@ -109,7 +109,7 @@ export class Dashboard {
   /** `count` is how many driving numbers have not been measured yet. */
   setPlaceholders(count: number): void {
     this.notice.hidden = count === 0;
-    this.notice.textContent = `${count} driving ${count === 1 ? 'number is a placeholder' : 'numbers are placeholders'}. Enter your robot's.`;
+    this.notice.textContent = `${count} driving ${count === 1 ? 'number has' : 'numbers have'} not been measured on your robot. Enter yours.`;
   }
 
   /** Shows a short message for a few seconds. */

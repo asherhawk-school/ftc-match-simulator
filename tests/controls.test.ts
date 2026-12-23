@@ -1,11 +1,12 @@
 import { beforeAll, describe, expect, test, vi } from 'vitest';
 import { turnBetween } from '../src/drive/angles';
-import { calibrate } from '../src/drive/calibrate';
+import { calibrate, testDrive } from '../src/drive/calibrate';
 import { Controls, NO_INPUT, readKeys, readPad, stick, type PadLike } from '../src/drive/controls';
 import { Simulation } from '../src/drive/simulation';
 import { buildField } from '../src/field/buildField';
 import { loadPhysics } from '../src/physics/world';
-import { loadProfile, placeholderProfile, problemWith, ruleWarnings, saveProfile, stillPlaceholders, withPlaceholder, withValue } from '../src/robot/profile';
+import { loadProfile, placeholderProfile, problemWith, ruleWarnings, saveProfile, sourceOf, stillPlaceholders, withBase, withPlaceholder, withValue, type RobotKey } from '../src/robot/profile';
+import { ROBOTS } from '../src/season';
 import { biobuzz } from '../src/season/biobuzz';
 
 function pad(axes: number[], pressed: number[] = [], mapping = 'standard'): PadLike {
@@ -207,6 +208,36 @@ describe('robot numbers', () => {
       expect(loadProfile(text)).toEqual(start);
     }
     expect(loadProfile('{"entered":{"topSpeed":30,"strafeSpeed":40}}').entered).toEqual({ topSpeed: 30 });
+  });
+
+  test('starting from the StarterBot keeps your numbers, and nothing of it counts as measured', () => {
+    const star = withBase(withValue(placeholderProfile(), 'topSpeed', 70), 'starterbot');
+    expect(star.values).toMatchObject({ topSpeed: 70, launchTime: 0.7, capacity: 4, placer: 0 });
+    expect(stillPlaceholders(star)).toHaveLength(5);
+    expect(sourceOf(star, 'topSpeed')).toBe(null);
+    expect(sourceOf(star, 'launchTime')?.tag).toBe('Team data');
+    expect(sourceOf(star, 'weight')?.tag).toBe('Estimate');
+    expect(withPlaceholder(star, 'topSpeed').values.topSpeed).toBe(60.6);
+    expect(loadProfile(saveProfile(star))).toEqual(star);
+    expect(withBase(star, '').base).toBe(null);
+    expect(loadProfile('{"base":"no such robot","entered":{}}')).toEqual(placeholderProfile());
+  });
+
+  test('every number of a ready-made robot is allowed, and it breaks no rule', () => {
+    for (const robot of ROBOTS) {
+      const { values } = withBase(placeholderProfile(), robot.id);
+      for (const [key, number] of Object.entries(robot.numbers)) {
+        expect(problemWith(key as RobotKey, number.value, placeholderProfile()), key).toBe(null);
+        expect(number.from, key).not.toBe('');
+      }
+      expect(ruleWarnings(values, biobuzz)).toEqual([]);
+      const { constants, notes } = calibrate(values);
+      expect(notes).toEqual([]);
+      const driven = testDrive(constants);
+      for (const key of ['topSpeed', 'strafeSpeed', 'turnSpeed', 'timeToFull', 'stopDistance'] as const) {
+        expect(Math.abs(driven[key] / values[key] - 1), key).toBeLessThan(0.05);
+      }
+    }
   });
 
   test('impossible numbers are refused, and rule limits are pointed out', () => {

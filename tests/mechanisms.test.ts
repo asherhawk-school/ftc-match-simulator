@@ -5,7 +5,7 @@ import { buildField } from '../src/field/buildField';
 import { loadPhysics } from '../src/physics/world';
 import { seededRandom } from '../src/robot/mechanisms';
 import { placeholderProfile, problemWith, ruleWarnings, withValue, type RobotKey } from '../src/robot/profile';
-import { biobuzz, flowerCenter, FLOWERS } from '../src/season/biobuzz';
+import { biobuzz, flowerCenter, FLOWERS, GUESSES } from '../src/season/biobuzz';
 import { isParked } from '../src/season/biobuzz.referee';
 import type { Vec3 } from '../src/season/types';
 
@@ -103,7 +103,7 @@ describe('launcher', () => {
     expect(sim.mechanisms.preview(inFront, [0, 0])!.onTarget).toBe(true);
     run(sim, 1.1, { launch: true });
     expect(sim.mechanisms.held).toHaveLength(1);
-    run(sim, 3);
+    run(sim, 2 + GUESSES.tipSeconds);
     expect(sim.game.hives.red.tips).toBe(1);
     expect(sim.game.score(sim.onField).red.lines.find((l) => l.id === 'tips')!.points).toBe(20);
     // The other cell is up now, so the same spot no longer lines up.
@@ -200,7 +200,7 @@ test('a minute of wild driving loses no balls and leaves none in the air', () =>
     run(sim, 1, { forward: wild(), strafe: wild(), turn: wild() * 0.6, intake: random() < 0.7, launch: random() < 0.3 });
     if (i % 15 === 5) sim.enterNectar();
   }
-  run(sim, 6);
+  run(sim, 15);
   const { all } = sim.world.balls;
   expect(all).toHaveLength(56);
   expect(all.filter((b) => b.state === 'held')).toHaveLength(sim.mechanisms.held.length);
@@ -214,6 +214,23 @@ test('a minute of wild driving loses no balls and leaves none in the air', () =>
   expect(sim.game.settled).toBe(true);
 });
 
+test('a robot without a flower placer cannot place, and is not warned about its height', () => {
+  const values = withValue(withValue(placeholderProfile(), 'placer', 0), 'placeHeight', 10).values;
+  expect(ruleWarnings(values, biobuzz)).toEqual([]);
+  const sim = make({ placer: 0 });
+  expect(sim.place('pollen')).toBe('This robot has no flower placer.');
+});
+
+test('balls leave from the launch point, ahead of the middle', () => {
+  const path = (launchForward: number) => {
+    const sim = make({ launchForward });
+    return sim.mechanisms.preview({ x: -30, y: 0, headingDegrees: 90 }, [0, 0])!.path[0]!;
+  };
+  expect(path(0)).toEqual([-30, 0, 14]);
+  expect(path(5)[0]).toBeCloseTo(-30);
+  expect(path(5)[1]).toBeCloseTo(5);
+});
+
 test('settings that break a rule or cannot work are pointed out', () => {
   const warn = (key: RobotKey, value: number) => ruleWarnings(withValue(placeholderProfile(), key, value).values, biobuzz).join(' ');
   expect(ruleWarnings(placeholderProfile().values, biobuzz)).toEqual([]);
@@ -221,5 +238,5 @@ test('settings that break a rule or cannot work are pointed out', () => {
   expect(warn('placeHeight', 30)).toContain('R105');
   expect(warn('placeHeight', 21)).toContain('21.5');
   expect(problemWith('capacity', 2.5, placeholderProfile())).toBe('Enter a whole number.');
-  expect(make({ nectarWeight: 2 }).game.problems[0]).toContain('2.22');
+  expect(make({ pollenWeight: 1, nectarWeight: 2 }).game.problems[0]).toContain('2.00');
 });

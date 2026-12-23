@@ -75,6 +75,7 @@ export class Mechanisms {
 
   /** Drops one ball into the flower the robot is lined up with. Returns why it could not, or null. */
   place(kind: PlaceKind, pose: RobotPose): string | null {
+    if (!this.values.placer) return 'This robot has no flower placer.';
     const target = this.placeTarget(pose);
     const i = this.held.findIndex((b) => (b.kind === 'pollen') === (kind === 'pollen'));
     if (i < 0) return `No ${kind} on board.`;
@@ -91,6 +92,7 @@ export class Mechanisms {
 
   /** The flower opening the placer is lined up with, if any. */
   placeTarget(pose: RobotPose): Vec3 | null {
+    if (!this.values.placer) return null;
     const [x, y] = toField(pose, this.values.length / 2 + this.values.placeReach, 0);
     const opening = this.rules.openingNear([x, y, this.values.placeHeight], this.values.placeTolerance);
     return opening && opening[2] <= this.values.placeHeight ? opening : null;
@@ -156,10 +158,10 @@ export class Mechanisms {
   }
 
   private shot(pose: RobotPose, [vx, vy]: readonly [number, number], heading: number, angle: number): { from: Vec3; speed: Vec3 } {
-    const { launchSpeed, launchHeight } = this.values;
+    const { launchSpeed, launchHeight, launchForward } = this.values;
     const flat = launchSpeed * Math.cos(angle);
     return {
-      from: [pose.x, pose.y, launchHeight],
+      from: toField(pose, launchForward, 0, launchHeight),
       speed: [vx + flat * Math.cos(heading), vy + flat * Math.sin(heading), launchSpeed * Math.sin(angle)],
     };
   }

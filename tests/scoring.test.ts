@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { FLOWERS, flowerCenter, GUESSES } from '../src/season/biobuzz';
+import { BALL_WEIGHT, FLOWERS, flowerCenter } from '../src/season/biobuzz';
 import { FLOWER_VOLUME, inCell, inFlower, inGarden, isParked, raisedOpening, tipPoint, touchesWall, toHive, fromHive } from '../src/season/biobuzz.referee';
 import { NOTHING, readFlower, scoreMatch, type AllianceRecord } from '../src/season/biobuzz.scoring';
 import type { BallKind, Vec3 } from '../src/season/types';
@@ -113,7 +113,7 @@ describe('hive', () => {
     expect(inCell(ball(R, ...fromHive([5, -23, 0.1], 'red', -30)), 'red', 'audience', -30)).toBe(false);
   });
   test('the tipping load sits between what tips a hive and what does not', () => {
-    const [p, n] = [GUESSES.pollenWeightOunces, GUESSES.nectarWeightOunces];
+    const [p, n] = [BALL_WEIGHT.pollen, BALL_WEIGHT.nectar];
     const { load, problem } = tipPoint(p, n);
     expect(problem).toBeNull();
     for (const [pollen, nectar, tips] of [[8, 0, true], [7, 0, false], [3, 3, true], [2, 3, false]] as const) {

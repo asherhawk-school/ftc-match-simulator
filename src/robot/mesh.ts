@@ -8,7 +8,7 @@ import type { RobotValues } from './profile';
 const ALLIANCE_COLOR: Record<Alliance, string> = { red: '#c8202b', blue: '#1d3fc4' };
 const ROLLERS = 10;
 
-export type RobotLook = Pick<RobotValues, 'length' | 'width' | 'height' | 'intakeSide' | 'intakeWidth' | 'launchHeight' | 'launchAngle'>;
+export type RobotLook = Pick<RobotValues, 'length' | 'width' | 'height' | 'intakeSide' | 'intakeWidth' | 'launchHeight' | 'launchForward' | 'launchAngle'>;
 
 /** What the moving parts are doing. */
 export interface Working {
@@ -33,7 +33,7 @@ export class RobotMesh {
   private rollerSpeed = 0;
   private flywheelSpeed = 0;
 
-  constructor({ length, width, height, intakeSide, intakeWidth, launchHeight, launchAngle }: RobotLook, alliance: Alliance) {
+  constructor({ length, width, height, intakeSide, intakeWidth, launchHeight, launchForward, launchAngle }: RobotLook, alliance: Alliance) {
     this.group.name = 'robot';
     const color = ALLIANCE_COLOR[alliance];
     const radius = Math.min(2.05, length / 5, height / 2.4);
@@ -74,9 +74,9 @@ export class RobotMesh {
 
     this.group.add(this.buildIntake(intakeSide, intakeSide < 2 ? length : width, intakeWidth, metal, dark));
     this.buildLauncher(launchAngle, metal, dark);
-    this.launcher.position.z = launchHeight;
+    this.launcher.position.set(launchForward, 0, launchHeight);
     this.group.add(this.launcher);
-    if (launchHeight - 3 > height) box([2, 2, launchHeight - 3 - height], [0, 0, (launchHeight - 3 + height) / 2], metal);
+    if (launchHeight - 3 > height) box([2, 2, launchHeight - 3 - height], [launchForward, 0, (launchHeight - 3 + height) / 2], metal);
 
     // Same order as the wheel powers: front left, back left, front right, back right.
     for (const y of [1, -1]) {

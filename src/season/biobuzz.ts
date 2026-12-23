@@ -213,17 +213,25 @@ export const PIN = {
 } as const;
 
 /**
- * GUESSES. Not published anywhere, and not measured. The Robot screen can replace
+ * Ounces. The manual gives no weights (M 9.8). These are from AndyMark, who sell the
+ * official balls: 0.055 lb for pollen (am-5851) and 0.091 lb for nectar (am-5852).
+ * andymark.com/products/biobuzz-scoring-elements, read on December 23, 2026.
+ * HIVE_TIP_LOADS only work if a nectar weighs between 4/3 and 5/3 of a pollen. This is 1.65.
+ */
+export const BALL_WEIGHT = { pollen: 0.88, nectar: 1.456 } as const;
+
+/**
+ * GUESSES. Not published anywhere, and not measured by us. The Robot screen can replace
  * them. See QUESTIONS.md, question 3.
  */
 export const GUESSES = {
-  pollenWeightOunces: 0.9,
-  /** HIVE_TIP_LOADS only work if a nectar weighs between 4/3 and 5/3 of a pollen. */
-  nectarWeightOunces: 1.35,
   /** How high a ball bounces after a 36 in drop onto a tile. */
   bounceHeight: 8,
-  /** Seconds for a hive to swing from one side to the other. */
-  tipSeconds: 1,
+  /**
+   * Seconds for a hive to swing from one side to the other. Two teams timed a tip from
+   * the last ball: 4.76 s (Team 14343, one test) and about 3 to 6 s (Team 38063).
+   */
+  tipSeconds: 4.5,
 } as const;
 
 // ---------------------------------------------------------------------- colors

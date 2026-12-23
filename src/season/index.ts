@@ -8,7 +8,8 @@ export const currentSeason: { season: Season; checks: readonly FieldCheck[] } = 
   season: biobuzz,
   checks: biobuzzChecks,
 };
-export { GUESSES } from './biobuzz';
+export { BALL_WEIGHT, GUESSES } from './biobuzz';
+export { ROBOTS, STARTERBOT, type BaseRobot, type Source } from './biobuzz.robots';
 export { BiobuzzGame as Game } from './biobuzz.game';
 export { MATCH } from './biobuzz';
 export { ComputerDriver, parkingSpot, type Focus, type Skill } from './biobuzz.computer';

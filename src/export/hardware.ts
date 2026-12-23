@@ -26,7 +26,7 @@ export function robotHardware(profile: RobotProfile, calibration: Calibration, s
   const warning = guesses.length ? `
  *
  * NOT MEASURED YET: ${plain(guesses.join(', '))}.
- * Those are the simulator's placeholders. Measure your robot, enter the numbers
+ * Those are not from your robot. Measure it, enter the numbers
  * on the Robot screen and export again before you trust any path.` : '';
   return `package org.firstinspires.ftc.teamcode;
 

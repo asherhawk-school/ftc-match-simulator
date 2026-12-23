@@ -1,4 +1,4 @@
-import { GUESSES } from '../season';
+import { BALL_WEIGHT, GUESSES, ROBOTS, type BaseRobot, type Source } from '../season';
 import type { Season } from '../season/types';
 
 /**
@@ -26,9 +26,11 @@ export interface RobotValues {
   launchSpeed: number;
   launchAngle: number;
   launchHeight: number;
+  launchForward: number;
   launchTime: number;
   launchSpread: number;
   turret: number;
+  placer: number;
   placeHeight: number;
   placeReach: number;
   placeTolerance: number;
@@ -81,63 +83,79 @@ export const ROBOT_FIELDS: readonly FieldInfo[] = [
 
   { key: 'launchSpeed', label: 'Launch speed', unit: 'in/s', min: 50, max: 600, placeholder: 220, kind: 'launcher', hint: 'Film a shot next to a tape measure and count frames over the first foot or two.' },
   { key: 'launchAngle', label: 'Launch angle', unit: '°', min: 10, max: 89, placeholder: 65, kind: 'launcher', hint: 'Up from level.' },
-  { key: 'launchHeight', label: 'Launch height', unit: 'in', min: 3, max: 29, placeholder: 14, kind: 'launcher', hint: 'Where the ball leaves the robot. The simulator launches from the middle of the robot.' },
+  { key: 'launchHeight', label: 'Launch height', unit: 'in', min: 3, max: 29, placeholder: 14, kind: 'launcher', hint: 'Where the ball leaves the robot.' },
+  { key: 'launchForward', label: 'Launch point ahead of the middle', unit: 'in', min: -12, max: 12, placeholder: 0, kind: 'launcher', hint: 'From the middle of the robot. Behind the middle is negative.' },
   { key: 'launchTime', label: 'Time between shots', unit: 's', min: 0.05, max: 10, placeholder: 0.4, kind: 'launcher', hint: '' },
   { key: 'launchSpread', label: 'Scatter', unit: '°', min: 0, max: 20, placeholder: 1.5, kind: 'launcher', hint: 'About two thirds of shots land within this angle of where it aims. 0 never misses.' },
   { key: 'turret', label: 'Aims by itself', unit: '', min: 0, max: 1, placeholder: 0, kind: 'launcher', hint: 'A turret turns to your raised cell. Without one, point the robot.', options: ['No', 'Turret'] },
 
+  { key: 'placer', label: 'Has a flower placer', unit: '', min: 0, max: 1, placeholder: 1, kind: 'placer', hint: '', options: ['No', 'Yes'] },
   { key: 'placeHeight', label: 'Release height', unit: 'in', min: 3, max: 40, placeholder: 23, kind: 'placer', hint: 'Bottom of the ball when it lets go.' },
   { key: 'placeReach', label: 'Reach past the front', unit: 'in', min: 0, max: 12, placeholder: 2.4, kind: 'placer', hint: 'From the front of the robot to the ball. The middle of a flower is 2.4 behind its front edge.' },
   { key: 'placeTolerance', label: 'Lines itself up within', unit: 'in', min: 0.1, max: 4, placeholder: 1.5, kind: 'placer', hint: 'How far off you can park and still get the ball in.' },
   { key: 'placeTime', label: 'Time per ball', unit: 's', min: 0.05, max: 10, placeholder: 0.5, kind: 'placer', hint: '' },
 
-  { key: 'pollenWeight', label: 'Pollen weight', unit: 'oz', min: 0.2, max: 6, placeholder: GUESSES.pollenWeightOunces, kind: 'balls', hint: 'Weigh 10 and divide by 10.' },
-  { key: 'nectarWeight', label: 'Nectar weight', unit: 'oz', min: 0.2, max: 8, placeholder: GUESSES.nectarWeightOunces, kind: 'balls', hint: 'Weigh as many as you have and divide.' },
+  { key: 'pollenWeight', label: 'Pollen weight', unit: 'oz', min: 0.2, max: 6, placeholder: BALL_WEIGHT.pollen, kind: 'balls', hint: 'AndyMark lists 0.055 lb. To check it, weigh 10 and divide by 10.' },
+  { key: 'nectarWeight', label: 'Nectar weight', unit: 'oz', min: 0.2, max: 8, placeholder: BALL_WEIGHT.nectar, kind: 'balls', hint: 'AndyMark lists 0.091 lb. To check it, weigh as many as you have and divide.' },
   { key: 'bounceHeight', label: 'Bounce height', unit: 'in', min: 0, max: 30, placeholder: GUESSES.bounceHeight, kind: 'balls', hint: 'Drop one from 36 inches onto a field tile. Measure to the bottom of the ball.' },
-  { key: 'tipSeconds', label: 'Time for a hive to tip', unit: 's', min: 0.2, max: 5, placeholder: GUESSES.tipSeconds, kind: 'balls', hint: 'Film one from when it starts to move until the damper stops it.' },
+  { key: 'tipSeconds', label: 'Time for a hive to tip', unit: 's', min: 0.2, max: 10, placeholder: GUESSES.tipSeconds, kind: 'balls', hint: 'Film one from when it starts to move until the damper stops it.' },
 ];
 
 export interface RobotProfile {
+  /** The robot that fills in the numbers nobody has entered. Null for plain placeholders. */
+  base: BaseRobot | null;
   /** Only the numbers someone has entered. */
   entered: Readonly<Partial<RobotValues>>;
   /** Every number, with placeholders where nothing has been entered. */
   values: Readonly<RobotValues>;
 }
 
-export function profileFrom(entered: Partial<RobotValues>): RobotProfile {
-  const start = Object.fromEntries(ROBOT_FIELDS.map((f) => [f.key, f.placeholder])) as unknown as RobotValues;
+export function profileFrom(entered: Partial<RobotValues>, base: BaseRobot | null = null): RobotProfile {
+  const start = Object.fromEntries(ROBOT_FIELDS.map((f) => [f.key, base?.numbers[f.key]?.value ?? f.placeholder])) as unknown as RobotValues;
   // Placeholder speeds keep their usual proportions next to a measured one,
   // so entering one real speed does not leave an impossible mix.
   const scale = entered.topSpeed ? entered.topSpeed / start.topSpeed
     : entered.strafeSpeed ? Math.max(1, entered.strafeSpeed / start.strafeSpeed) : 1;
   const scaled = (key: RobotKey) => {
     const { min, max } = fieldInfo(key);
-    return Math.max(min, Math.min(max, Math.round(start[key] * scale)));
+    return scale === 1 ? start[key] : Math.max(min, Math.min(max, Math.round(start[key] * scale)));
   };
   const values = { ...start, topSpeed: scaled('topSpeed'), strafeSpeed: scaled('strafeSpeed'), turnSpeed: scaled('turnSpeed'), ...entered };
   if (entered.topSpeed === undefined) values.topSpeed = Math.max(values.topSpeed, values.strafeSpeed);
   if (entered.strafeSpeed === undefined) values.strafeSpeed = Math.min(values.topSpeed, values.strafeSpeed);
-  return { entered, values };
+  return { base, entered, values };
 }
 
 export function placeholderProfile(): RobotProfile {
   return profileFrom({});
 }
 
+/** Another robot underneath, with the numbers you entered still on top. */
+export function withBase(profile: RobotProfile, id: string): RobotProfile {
+  return profileFrom(profile.entered, ROBOTS.find((r) => r.id === id) ?? null);
+}
+
+/** Where a number that nobody entered came from, or null for a placeholder. */
+export function sourceOf({ base, entered }: RobotProfile, key: RobotKey): Source | null {
+  if (entered[key] !== undefined) return null;
+  if (key === 'pollenWeight' || key === 'nectarWeight') return { tag: 'Published', from: '' };
+  return base?.numbers[key] ?? null;
+}
+
 export function withValue(profile: RobotProfile, key: RobotKey, value: number): RobotProfile {
-  return profileFrom({ ...profile.entered, [key]: value });
+  return profileFrom({ ...profile.entered, [key]: value }, profile.base);
 }
 
 export function withPlaceholder(profile: RobotProfile, key: RobotKey): RobotProfile {
   const { [key]: _, ...rest } = profile.entered;
-  return profileFrom(rest);
+  return profileFrom(rest, profile.base);
 }
 
 export function fieldInfo(key: RobotKey): FieldInfo {
   return ROBOT_FIELDS.find((f) => f.key === key)!;
 }
 
-/** Driving numbers that are still placeholders. */
+/** Driving numbers nobody has measured on your robot yet. */
 export function stillPlaceholders(profile: RobotProfile): FieldInfo[] {
   return ROBOT_FIELDS.filter((f) => f.kind === 'measure' && profile.entered[f.key] === undefined);
 }
@@ -159,12 +177,12 @@ export function ruleWarnings(values: RobotValues, season: Season): string[] {
   const over = ([['width', width], ['length', length], ['height', height]] as const).filter(([k, limit]) => values[k] > limit);
   return [
     ...over.map(([k, limit]) => `${k[0]!.toUpperCase()}${k.slice(1)} is over the ${limit} in starting limit (${season.robot.startSizeRule}).`),
-    ...season.robot.limits.filter(({ key, min = -Infinity, max = Infinity }) => values[key] < min || values[key] > max).map((l) => l.warning),
+    ...season.robot.limits.filter(({ key }) => values.placer || key !== 'placeHeight').filter(({ key, min = -Infinity, max = Infinity }) => values[key] < min || values[key] > max).map((l) => l.warning),
   ];
 }
 
 export function saveProfile(profile: RobotProfile): string {
-  return JSON.stringify({ version: 1, entered: profile.entered });
+  return JSON.stringify({ version: 1, base: profile.base?.id ?? null, entered: profile.entered });
 }
 
 /** Reads a saved profile. Anything missing or not usable goes back to its placeholder. */
@@ -172,7 +190,9 @@ export function loadProfile(text: string | null): RobotProfile {
   let profile = placeholderProfile();
   let saved: unknown;
   try {
-    saved = (JSON.parse(text ?? 'null') as { entered?: unknown } | null)?.entered;
+    const file = JSON.parse(text ?? 'null') as { base?: unknown; entered?: unknown } | null;
+    if (typeof file?.base === 'string') profile = withBase(profile, file.base);
+    saved = file?.entered;
   } catch {
     return profile;
   }

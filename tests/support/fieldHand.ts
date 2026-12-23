@@ -13,7 +13,7 @@ import type { Alliance, RobotPose, Vec3 } from '../../src/season/types';
 import { AUTO_END, MATCH_END, type Example, type ExampleAction } from './examples';
 
 /** Quiet stretches end when everything has stopped, or after this many seconds. */
-const QUIET = 4;
+const QUIET = 8;
 const ACROSS = [0, 5, -5, 2.5, -2.5, 7, -7, 1];
 
 const { values } = placeholderProfile();
@@ -49,7 +49,7 @@ export class FieldHand {
   }
 
   /** Runs until nothing moves. Says how long that took, or throws if it never does. */
-  settle(limit = 15): number {
+  settle(limit = 25): number {
     for (let t = 0; t < limit; t += 0.25) {
       if (this.game.settled) return t;
       this.run(0.25);
