@@ -645,6 +645,7 @@ export const biobuzz: Season = {
   field: FIELD,
   robot: {
     startSize: ROBOT.startSize,
+    startSizeRule: 'R102',
     // Legal under G304: on its own side, touching the wall, clear of the flower and loading zone.
     exampleStart: {
       red: { x: -(FIELD.insideHalf - ROBOT.startSize[0] / 2), y: 0, headingDegrees: 0 },

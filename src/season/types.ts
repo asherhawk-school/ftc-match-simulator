@@ -87,6 +87,8 @@ export interface Season {
   };
   robot: {
     startSize: Vec3;
+    /** The rule that sets `startSize`. */
+    startSizeRule: string;
     exampleStart: Record<Alliance, RobotPose>;
   };
   elements: readonly FieldElement[];
