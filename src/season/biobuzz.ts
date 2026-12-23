@@ -92,9 +92,13 @@ export const FLOWER = {
   retrievalDepth: 3.57, // M 9.7
   lowerRingThickness: 0.43, // M figure 9-12. The text of M 9.7 rounds it to 0.4
   lowerRingOpening: 2.79, // M 9.7
-  middleRingOpening: 3.73, // CAD: from one point on the ring, so treat as approximate
+  /**
+   * Scaled from M figure 10-5, where nectar rests in this ring. G418: the flower is
+   * "designed and intended" to let pollen, and not nectar, out below it.
+   */
+  middleRingOpening: 3.5,
   halfWidth: 2.95, // Scaled from M figure 9-12
-  pipeAcross: 2.34, // Scaled from M figure 9-12
+  pipeAcross: 1.72, // Scaled from M figure 10-5. The gaps between pipes are smaller than a pollen
   pipeDeep: 1.72, // Scaled from M figure 9-12
   pipeRadius: 0.5, // Scaled from M figure 9-12
   ringThickness: 0.35, // CAD
@@ -122,8 +126,7 @@ export const TAG = {
 const TRAY = { xInner: 71.65, xOuter: 81.9, halfWidth: 7.775, top: 2.411 } as const; // CAD
 
 // ----------------------------------------------------------------------- rules
-// Stage 1 does not score anything yet. The numbers live here so later stages
-// read them from one place.
+// biobuzz.scoring.ts and biobuzz.referee.ts apply these.
 
 export const MATCH = {
   autoSeconds: 30, // M 10.4
@@ -173,11 +176,18 @@ export const ROBOT = {
   // R104: there is no weight limit
 } as const;
 
-/** Not published anywhere. Stage 3 needs real values. See QUESTIONS.md. */
+/**
+ * GUESSES. Not published anywhere, and not measured. The Robot screen can replace
+ * them. See QUESTIONS.md, question 3.
+ */
 export const GUESSES = {
-  pollenWeightPounds: null,
-  nectarWeightPounds: null,
-  ballBounce: null,
+  pollenWeightOunces: 0.9,
+  /** HIVE_TIP_LOADS only work if a nectar weighs between 4/3 and 5/3 of a pollen. */
+  nectarWeightOunces: 1.35,
+  /** How high a ball bounces after a 36 in drop onto a tile. */
+  bounceHeight: 8,
+  /** Seconds for a hive to swing from one side to the other. */
+  tipSeconds: 1,
 } as const;
 
 // ---------------------------------------------------------------------- colors
@@ -204,9 +214,9 @@ const COLOR = {
 // -------------------------------------------------------------------- elements
 
 /** Red sits at -x and blue at +x, seen from the audience. M 9.5. */
-const side = (a: Alliance) => (a === 'red' ? -1 : 1);
+export const side = (a: Alliance) => (a === 'red' ? -1 : 1);
 const title = (a: Alliance) => (a === 'red' ? 'Red' : 'Blue');
-const ALLIANCES: readonly Alliance[] = ['red', 'blue'];
+export const ALLIANCES: readonly Alliance[] = ['red', 'blue'];
 
 function rectangle(id: string, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, color: string): Part {
   return {
@@ -215,6 +225,23 @@ function rectangle(id: string, x0: number, x1: number, y0: number, y1: number, z
     shape: { kind: 'box', size: [Math.abs(x1 - x0), Math.abs(y1 - y0), Math.abs(z1 - z0)] },
     position: [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2],
   };
+}
+
+export interface Bounds { x0: number; x1: number; y0: number; y1: number }
+const bounds = (xa: number, xb: number, ya: number, yb: number): Bounds => ({
+  x0: Math.min(xa, xb), x1: Math.max(xa, xb), y0: Math.min(ya, yb), y1: Math.max(ya, yb),
+});
+
+/** M 9.3: the loading zone includes its tape and reaches the wall. */
+export function loadingZone(a: Alliance): Bounds {
+  const { xInner, yNear, yFar } = TAPE.loadingZone;
+  return bounds(side(a) * FIELD.insideHalf, side(a) * xInner, -side(a) * yNear, -side(a) * yFar);
+}
+
+/** M 9.3: the garden is the outside edge of its tape. */
+export function garden(a: Alliance): Bounds {
+  const { alongOuter, alongInner, wallSide, fieldSide } = TAPE.garden;
+  return bounds(side(a) * alongOuter, side(a) * alongInner, side(a) * wallSide, side(a) * fieldSide);
 }
 
 function floor(): FieldElement {
@@ -385,6 +412,7 @@ function hive(a: Alliance): FieldElement {
   const peak = z0 + HIVE.openingHeight;
   const rw = HIVE.ringWidth;
   const color = COLOR[a];
+  const panel = 0.4; // Only for collisions. Not a published thickness
   const armZ = z0 - 0.82; // Center of the square arm. Scaled from M figure 9-11
   const parts: Part[] = [];
 
@@ -404,20 +432,21 @@ function hive(a: Alliance): FieldElement {
       position: [0, yLow + HIVE.ringDepth, 0],
       axes: [[1, 0, 0], [0, 0, 1]],
     });
-    const skin = (name: string, corners: Vec3[], opacity = 0.2): Part => ({
-      id: `${end}-${name}`, color: COLOR.glass, opacity, shape: { kind: 'sheet', corners },
+    // The panels are solid on their outer side, so the inside keeps its published size.
+    const skin = (name: string, corners: Vec3[], backing: Vec3, opacity = 0.2): Part => ({
+      id: `${end}-${name}`, color: COLOR.glass, opacity, shape: { kind: 'sheet', corners, backing },
     });
     const front = s * outer;
     const back = s * inner;
     parts.push(
       ring('ring-opening', s > 0 ? outer - HIVE.ringDepth : -outer),
       ring('ring-back', s > 0 ? inner : -inner - HIVE.ringDepth),
-      skin('floor', [[-halfW, back, z0], [halfW, back, z0], [halfW, front, z0], [-halfW, front, z0]], 0.3),
-      skin('wall-left', [[-halfW, back, z0], [-halfW, front, z0], [-halfW, front, shoulder], [-halfW, back, shoulder]]),
-      skin('wall-right', [[halfW, back, z0], [halfW, front, z0], [halfW, front, shoulder], [halfW, back, shoulder]]),
-      skin('roof-left', [[-halfW, back, shoulder], [-halfW, front, shoulder], [0, front, peak], [0, back, peak]]),
-      skin('roof-right', [[halfW, back, shoulder], [halfW, front, shoulder], [0, front, peak], [0, back, peak]]),
-      skin('back', [[-halfW, back, z0], [halfW, back, z0], [halfW, back, shoulder], [0, back, peak], [-halfW, back, shoulder]]),
+      skin('floor', [[-halfW, back, z0], [halfW, back, z0], [halfW, front, z0], [-halfW, front, z0]], [0, 0, -panel], 0.3),
+      skin('wall-left', [[-halfW, back, z0], [-halfW, front, z0], [-halfW, front, shoulder], [-halfW, back, shoulder]], [-panel, 0, 0]),
+      skin('wall-right', [[halfW, back, z0], [halfW, front, z0], [halfW, front, shoulder], [halfW, back, shoulder]], [panel, 0, 0]),
+      skin('roof-left', [[-halfW, back, shoulder], [-halfW, front, shoulder], [0, front, peak], [0, back, peak]], [0, 0, panel]),
+      skin('roof-right', [[halfW, back, shoulder], [halfW, front, shoulder], [0, front, peak], [0, back, peak]], [0, 0, panel]),
+      skin('back', [[-halfW, back, z0], [halfW, back, z0], [halfW, back, shoulder], [0, back, peak], [-halfW, back, shoulder]], [0, -s * panel, 0]),
       {
         id: `${end}-arm`, color: COLOR.metal,
         shape: { kind: 'beam', from: [0, s * 5, armZ], to: [0, s * outer, armZ], width: 1, height: 1 },
@@ -468,17 +497,26 @@ function hive(a: Alliance): FieldElement {
     name: `${title(a)} hive`,
     position: [side(a) * (HIVE.centerToCenter / 2), 0, FRAME.pivotHeight],
     rotation: { axis: 'x', degrees: hiveTilt(HIVE_START[a]) },
+    solid: 'balls', // Robots are too short to reach it. FRAME is what they hit
+    moves: true,
     parts,
   };
 }
 
 /** Flowers in their own frame: +x points into the field, z is up from the tiles. */
-const FLOWERS = [
+export const FLOWERS = [
   { id: 'flower-red', name: 'Red wall flower', turns: 0 },
   { id: 'flower-audience', name: 'Audience flower', turns: 1 },
   { id: 'flower-blue', name: 'Blue wall flower', turns: 2 },
   { id: 'flower-far', name: 'Far wall flower', turns: 3 },
 ] as const;
+
+/** Center of a flower on the field. */
+export function flowerCenter(turns: number): Vec2 {
+  const angle = rad(turns * 90);
+  const { fromCenter: x, alongWall: y } = FLOWER;
+  return [-x * Math.cos(angle) + y * Math.sin(angle), -x * Math.sin(angle) - y * Math.cos(angle)];
+}
 
 function flowers(): FieldElement[] {
   const f = FLOWER;
@@ -538,12 +576,9 @@ function flowers(): FieldElement[] {
         position: [0, 0, pollen + i * 2 * pollen],
       });
     }
-    const angle = rad(turns * 90);
-    const x = -f.fromCenter;
-    const y = -f.alongWall;
     return {
       id, name, parts, solid: true,
-      position: [x * Math.cos(angle) - y * Math.sin(angle), x * Math.sin(angle) + y * Math.cos(angle), 0],
+      position: [...flowerCenter(turns), 0],
       rotation: { axis: 'z', degrees: turns * 90 },
     };
   });

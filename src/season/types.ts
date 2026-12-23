@@ -14,6 +14,7 @@
 export type Vec2 = readonly [number, number];
 export type Vec3 = readonly [number, number, number];
 export type Alliance = 'red' | 'blue';
+export type BallKind = 'pollen' | 'nectar-red' | 'nectar-blue';
 
 export type Shape =
   /** Box centered on the part position. */
@@ -25,8 +26,11 @@ export type Shape =
   | { kind: 'ball'; radius: number }
   /** Flat outline in local x/y, pushed out along local +z. */
   | { kind: 'plate'; outline: readonly Vec2[]; holes?: readonly (readonly Vec2[])[]; thickness: number }
-  /** Thin flat panel through these corners, visible from both sides. */
-  | { kind: 'sheet'; corners: readonly Vec3[] }
+  /**
+   * Thin flat panel through these corners, visible from both sides. `backing` makes it
+   * solid for balls: how far it reaches behind the corners, and which way.
+   */
+  | { kind: 'sheet'; corners: readonly Vec3[]; backing?: Vec3 }
   /** AprilTag from the 36h11 family. Local +x is right, +y is up, +z faces the camera. */
   | { kind: 'tag'; tagId: number; size: number };
 
@@ -42,7 +46,7 @@ export interface Part {
   /** Local x and y directions inside the element. z follows from the two. */
   axes?: readonly [Vec3, Vec3];
   /** What this counts as when scoring elements are counted. */
-  scoring?: 'pollen' | 'nectar-red' | 'nectar-blue';
+  scoring?: BallKind;
 }
 
 export interface FieldElement {
@@ -52,8 +56,10 @@ export interface FieldElement {
   position?: Vec3;
   /** Turn about one field axis. Moving elements, like a hive, change `degrees`. */
   rotation?: { axis: 'x' | 'z'; degrees: number };
-  /** Robots bump into it. Field walls do not need this, they come from `Season.field`. */
-  solid?: boolean;
+  /** What bumps into it: robots and balls, or only balls. Field walls come from `Season.field`. */
+  solid?: true | 'balls';
+  /** It turns during a match, so it needs its own moving body. */
+  moves?: true;
   parts: readonly Part[];
 }
 

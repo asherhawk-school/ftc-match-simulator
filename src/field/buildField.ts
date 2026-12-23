@@ -32,8 +32,6 @@ function buildPart(part: Part, element: FieldElement): THREE.Mesh {
   mesh.userData.elementId = element.id;
   mesh.userData.elementName = element.name;
   if (part.scoring) mesh.userData.scoring = part.scoring;
-  const flat = part.shape.kind === 'sheet' || part.shape.kind === 'tag';
-  if (element.solid && !part.scoring && !flat) mesh.userData.solid = true;
   if (part.position) mesh.position.copy(vec(part.position));
   if (part.axes) {
     const x = vec(part.axes[0]).normalize();
