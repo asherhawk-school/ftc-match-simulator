@@ -4,7 +4,8 @@ import { Simulation } from '../src/drive/simulation';
 import { buildField } from '../src/field/buildField';
 import { loadPhysics } from '../src/physics/world';
 import { seededRandom } from '../src/robot/mechanisms';
-import { placeholderProfile, problemWith, ruleWarnings, withValue, type RobotKey } from '../src/robot/profile';
+import { STARTERBOT } from '../src/season';
+import { placeholderProfile, problemWith, profileFrom, ruleWarnings, withValue, type RobotKey } from '../src/robot/profile';
 import { biobuzz, flowerCenter, FLOWERS, GUESSES } from '../src/season/biobuzz';
 import { isParked } from '../src/season/biobuzz.referee';
 import type { Vec3 } from '../src/season/types';
@@ -108,6 +109,19 @@ describe('launcher', () => {
     expect(sim.game.score(sim.onField).red.lines.find((l) => l.id === 'tips')!.points).toBe(20);
     // The other cell is up now, so the same spot no longer lines up.
     expect(sim.mechanisms.preview(inFront, [0, 0])!.onTarget).toBe(false);
+  });
+
+  test.each([
+    ['in front', -13, -52, 90, true],
+    ['from the side', -51, -38, 30, true],
+    ['from the side but closer, where it clips the rim', -45.4, -33.7, 30, false],
+  ])('the arc is right about a shot %s', (_, x, y, headingDegrees, lands) => {
+    const sim = new Simulation(biobuzz, field, profileFrom({ launchSpread: 0 }, STARTERBOT));
+    sim.world.setPose({ x, y, headingDegrees });
+    expect(sim.mechanisms.preview({ x, y, headingDegrees }, [0, 0])!.onTarget).toBe(lands);
+    run(sim, 0.05, { launch: true });
+    run(sim, 2);
+    expect(sim.game.record([]).red.cellBalls).toBe(lands ? 4 : 3);
   });
 
   test('shots come out at the set pace, and moving the robot moves the shot', () => {

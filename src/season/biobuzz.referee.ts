@@ -84,16 +84,35 @@ export function raisedOpening(alliance: Alliance, up: HiveEnd): Vec3 {
   return fromHive([0, y, HIVE_LOCAL.floor + HIVE.shoulderHeight * 0.75], alliance, hiveTilt(up));
 }
 
-/** Whether a ball on this path drops into the raised cell. */
+/** Whether a ball touches the rim, when its center is over this point and `reach` of it is level with the opening. */
+function touchesRim(x: number, z: number, reach: number): boolean {
+  const up = z - HIVE_LOCAL.floor;
+  const around = HIVE.ringWidth + reach;
+  return !withinOpening(x, z, reach) && Math.abs(x) < HIVE.openingWidth / 2 + around && up > -around && up < roof(x) + around;
+}
+
+/** Whether a ball on this path drops into the raised cell without clipping its rim on the way in. */
 export function entersCell(path: readonly Vec3[], radius: number, a: Alliance, up: HiveEnd, degrees = hiveTilt(up)): boolean {
   const s = up === 'scoring' ? 1 : -1;
+  /** Across the opening, up, and out from it. */
+  const at = (i: number): Vec3 => {
+    const [x, y, z] = toHive(path[i]!, a, degrees);
+    return [x, z, y * s - HIVE_LOCAL.outer];
+  };
   for (let i = 1; i < path.length; i++) {
-    const before = toHive(path[i - 1]!, a, degrees);
-    const after = toHive(path[i]!, a, degrees);
-    const [d0, d1] = [before[1] * s - HIVE_LOCAL.outer, after[1] * s - HIVE_LOCAL.outer];
-    if (d0 < 0 || d1 >= 0) continue;
-    const share = d0 / (d0 - d1);
-    return withinOpening(before[0] + (after[0] - before[0]) * share, before[2] + (after[2] - before[2]) * share, radius);
+    let [after, before] = [at(i), at(i - 1)];
+    if (before[2] < 0 || after[2] >= 0) continue;
+    const share = before[2] / (before[2] - after[2]);
+    if (!withinOpening(before[0] + (after[0] - before[0]) * share, before[1] + (after[1] - before[1]) * share, radius)) return false;
+    // Back along the path until the whole ball is clear of the opening. A shot from the side can clip the rim here.
+    for (let k = i; ; [after, before] = [before, at(k - 1)]) {
+      for (let part = 0; part <= 1; part += 0.25) {
+        const [x, z, out] = [0, 1, 2].map((axis) => after[axis]! + (before[axis]! - after[axis]!) * part) as [number, number, number];
+        if (out >= radius) return true;
+        if (out >= 0 && touchesRim(x, z, Math.sqrt(radius ** 2 - out ** 2))) return false;
+      }
+      if (--k < 1) return true;
+    }
   }
   return false;
 }
