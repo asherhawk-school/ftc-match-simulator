@@ -11,11 +11,11 @@ Rules checked against: section 9 at Team Update 06, section 10 at Team Update 14
 - Manual check panel comparing 86 sizes on the 3D model with the manual
 - All season numbers in `src/season/biobuzz.ts`
 
-**"Done when" result:** 84 of 86 checks are within the manual's 1 inch tolerance. The other 2 are the field's inside width and depth, which follow FIRST's CAD (141.17) and not the manual's "approximately 144". See question 1 in [QUESTIONS.md](QUESTIONS.md).
+**"Done when" result:** 84 of 86 checks are within the manual's 1 inch tolerance. The other 2 are the field's inside width and depth, which follow FIRST's CAD (141.17) and not the manual's "approximately 144". That exception was agreed on December 22, 2026 (question 1 in [QUESTIONS.md](QUESTIONS.md)), so stage 1 is complete.
 
 ## Next
 
-Settle question 1, then **Stage 2: Driving**. It needs these numbers from the real robot:
+**Stage 2: Driving.** It needs these numbers from the real robot:
 - Top speed forward and sideways
 - Time to reach full speed
 - Stopping distance from full speed

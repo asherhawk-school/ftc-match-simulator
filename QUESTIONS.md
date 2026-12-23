@@ -2,17 +2,6 @@
 
 Things the official manual does not settle. Section numbers are from the Competition Manual, read December 22, 2026 (section 9 at Team Update 06, section 10 at Team Update 14).
 
-## Needs your answer
-
-### 1. Is the field 141 or 144 inches across inside the walls?
-
-- Section 9.2 says "approximately 144 in. by 144 in."
-- FIRST's official CAD measures 141.17 inside the walls and about 143.2 outside. The tile seams are 23.5 apart, not 24.
-- The manual's own zone sizes (about 23 and about 97, set by the seams) only fit 23.5 spacing.
-
-**What the simulator does now:** follows the CAD, 141.17. This is the only place it is more than 1 inch from the manual.
-**To settle it:** measure a real field from the inside of one wall to the inside of the opposite wall. The numbers to change are in `FIELD` in `src/season/biobuzz.ts`.
-
 ## Needed before stage 3 (balls and scoring)
 
 ### 2. Is there a penalty for putting pollen in a flower before the last 60 seconds?
@@ -47,3 +36,13 @@ Table 10-3 still says these will be announced. Regional championships use the sa
 ## Not official sizes
 
 In `src/season/biobuzz.ts`, `LOOKS` marks parts sized only for appearance, and `Scaled from` marks sizes read off a drawing. They include the flower pipes, wall rail thickness, and the tray spots for nectar. Do not use them to design a robot.
+
+## Settled
+
+### 1. Is the field 141 or 144 inches across inside the walls?
+
+**Answer (December 22, 2026): keep 141.17, from FIRST's official CAD.**
+
+- Section 9.2 says "approximately 144 in. by 144 in.", but the CAD measures 141.17 inside the walls and about 143.2 outside. The tile seams are 23.5 apart, not 24.
+- The manual's own zone sizes (about 23 and about 97, set by the seams) only fit 23.5 spacing.
+- This is the only place the simulator is more than 1 inch from the manual. If a real field measures differently, change `FIELD` in `src/season/biobuzz.ts`.

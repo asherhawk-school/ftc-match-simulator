@@ -22,7 +22,7 @@ export const FIELD = {
   /**
    * CAD: the tiles end 70.585 from center, so the inside is 141.17 across.
    * M 9.2 says "approximately 144 in. by 144 in.", which is close to the
-   * OUTSIDE of the walls. See QUESTIONS.md, question 1.
+   * OUTSIDE of the walls. Agreed to keep the CAD size: QUESTIONS.md, question 1.
    */
   insideHalf: 70.585,
   outsideHalf: 71.61, // CAD: outer edge of the wall rail
