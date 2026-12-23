@@ -3,6 +3,7 @@ import { NO_INPUT, type DriverInput } from '../src/drive/controls';
 import { Simulation } from '../src/drive/simulation';
 import { buildField } from '../src/field/buildField';
 import { loadPhysics } from '../src/physics/world';
+import { seededRandom } from '../src/robot/mechanisms';
 import { placeholderProfile, problemWith, ruleWarnings, withValue, type RobotKey } from '../src/robot/profile';
 import { biobuzz, flowerCenter, FLOWERS } from '../src/season/biobuzz';
 import { isParked } from '../src/season/biobuzz.referee';
@@ -189,6 +190,28 @@ test('nectar comes in through the loading zone, clear of a robot parked there', 
   else expect(Math.max(Math.abs(ball!.position[0] + 60), Math.abs(ball!.position[1] - 35))).toBeGreaterThan(9 + 1.8);
   sim.world.setPose({ x: 0, y: -45, headingDegrees: 0 });
   expect(sim.enterNectar()).toBeNull();
+});
+
+test('a minute of wild driving loses no balls and leaves none in the air', () => {
+  const sim = make();
+  const random = seededRandom(7);
+  for (let i = 0; i < 60; i++) {
+    const wild = () => random() * 2 - 1;
+    run(sim, 1, { forward: wild(), strafe: wild(), turn: wild() * 0.6, intake: random() < 0.7, launch: random() < 0.3 });
+    if (i % 15 === 5) sim.enterNectar();
+  }
+  run(sim, 6);
+  const { all } = sim.world.balls;
+  expect(all).toHaveLength(56);
+  expect(all.filter((b) => b.state === 'held')).toHaveLength(sim.mechanisms.held.length);
+  expect(sim.mechanisms.held.length).toBeLessThanOrEqual(4);
+  const half = biobuzz.field.outsideHalf;
+  for (const b of all.filter((b) => b.state === 'free')) {
+    expect(b.position.every(Number.isFinite), b.id).toBe(true);
+    expect(Math.max(Math.abs(b.position[0]), Math.abs(b.position[1])), b.id).toBeLessThan(half);
+    expect(b.position[2], b.id).toBeGreaterThan(b.radius - 0.3);
+  }
+  expect(sim.game.settled).toBe(true);
 });
 
 test('settings that break a rule or cannot work are pointed out', () => {

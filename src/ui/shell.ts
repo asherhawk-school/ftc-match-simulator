@@ -51,7 +51,9 @@ export class Shell {
     const bar = el('nav', 'bar');
     bar.append(this.views.node, tools);
 
-    root.append(this.stage, bar, this.measurePanel, this.status, dashboard, robotPanel, this.checksPanel, scoreboard);
+    const column = el('div', 'column');
+    column.append(scoreboard, dashboard);
+    root.append(this.stage, bar, this.measurePanel, this.status, column, robotPanel, this.checksPanel);
     this.showMeasurement({ start: null, end: null, open: false, result: null });
     // A button clicked with the mouse keeps the keyboard, and then Space would press it again instead of launching.
     root.addEventListener('click', (e) => { if (e.detail > 0) (e.target as Element).closest<HTMLElement>('button')?.blur(); });

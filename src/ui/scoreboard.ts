@@ -27,7 +27,7 @@ export class Scoreboard {
     this.details.hidden = true;
     const top = el('div', 'totals');
     top.append(total('red', 'Red'), more, total('blue', 'Blue'));
-    this.details.append(text('caption', 'If the match ended now'));
+    this.details.append(text('caption', 'Points if the match ended now'));
     for (const id of LIVE) {
       const cells = { red: text('td', '0'), blue: text('td', '0') };
       const row = el('tr');
