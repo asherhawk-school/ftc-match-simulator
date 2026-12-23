@@ -1,0 +1,81 @@
+:root {
+  --ink: #17191c;
+  --muted: #5b6168;
+  --line: #d9dcdf;
+  --panel: #ffffff;
+  --hover: #f0f1f2;
+  --accent: #17191c;
+  --measure: #d1006f;
+  --ok: #1b7a3d;
+  --cad: #8a5a00;
+  --bad: #b3141d;
+  font: 14px/1.45 system-ui, -apple-system, 'Segoe UI', sans-serif;
+  color: var(--ink);
+}
+* { box-sizing: border-box; }
+html, body, #app { height: 100%; margin: 0; }
+body { overflow: hidden; background: #e4e6e8; }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+
+#app { position: relative; }
+.stage { position: absolute; inset: 0; }
+.stage canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.stage.measuring canvas { cursor: crosshair; }
+.distance {
+  position: absolute; left: 0; top: 0; pointer-events: none;
+  padding: 2px 8px; border-radius: 4px;
+  background: var(--measure); color: #fff; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+
+.bar {
+  position: absolute; left: 16px; top: 16px;
+  display: flex; flex-wrap: wrap; gap: 8px; max-width: calc(100% - 32px);
+}
+.group { display: flex; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 3px; }
+.group button { border: 0; background: none; border-radius: 5px; padding: 6px 12px; white-space: nowrap; }
+.group button:hover { background: var(--hover); }
+.group button[aria-pressed='true'] { background: var(--accent); color: #fff; }
+
+.panel {
+  position: absolute; background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+}
+.panel[hidden] { display: none; }
+.measure { left: 16px; bottom: 52px; width: 288px; padding: 12px 14px; }
+.measure h2, .checks h2 { margin: 0; font-size: 14px; font-weight: 600; }
+.measure p { margin: 4px 0 0; color: var(--muted); }
+.measure .big { margin: 6px 0 2px; font-size: 26px; font-weight: 600; line-height: 1.15; color: var(--ink); font-variant-numeric: tabular-nums; }
+.measure dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 16px; margin: 8px 0 0; }
+.measure dt { color: var(--muted); }
+.measure dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+
+.status {
+  position: absolute; left: 16px; bottom: 16px; max-width: calc(100% - 32px);
+  padding: 3px 10px; border-radius: 6px; background: var(--panel); border: 1px solid var(--line);
+  font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+.checks { right: 16px; top: 16px; bottom: 16px; width: 420px; max-width: calc(100% - 32px); display: flex; flex-direction: column; }
+.checks header { padding: 12px 14px 10px; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; }
+.checks header p { grid-column: 1 / -1; margin: 0; color: var(--muted); }
+.checks header button { border: 0; background: none; padding: 0 4px; color: var(--muted); }
+.checks header button:hover { color: var(--ink); }
+.checks .scroll { overflow: auto; padding: 0 14px 12px; }
+.checks table { width: 100%; border-collapse: collapse; }
+.checks caption { text-align: left; font-weight: 600; padding: 14px 0 4px; }
+.checks th { text-align: left; font-weight: 400; color: var(--muted); padding: 2px 0; }
+.checks td { padding: 3px 0; border-top: 1px solid var(--line); vertical-align: top; }
+.checks td.n, .checks th.n { text-align: right; padding-left: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.checks small { color: var(--muted); font-size: 12px; display: block; }
+.checks .match { color: var(--ok); }
+.checks .follows-cad { color: var(--cad); }
+.checks .wrong { color: var(--bad); }
+.fatal { padding: 48px 24px; max-width: 46ch; }
+
+@media (max-width: 720px) {
+  .bar { left: 8px; top: 8px; max-width: calc(100% - 16px); gap: 6px; }
+  .group button { padding: 6px 9px; }
+  .checks { left: 8px; right: 8px; bottom: 8px; top: 40%; width: auto; max-width: none; }
+  .measure { left: 8px; bottom: 44px; width: 250px; }
+  .status { left: 8px; bottom: 8px; max-width: calc(100% - 16px); }
+}
